@@ -3,15 +3,20 @@
 /* =========================================================================
    Service Worker — Walker (Offline-First PWA)
    ========================================================================= */
-const CACHE_NAME = 'walker-pwa-v2';
+importScripts('./version.js');
+
+const APP_VERSION = self.APP_VERSION || '1.0.0';
+const CACHE_NAME = 'walker-pwa-v' + APP_VERSION;
 const CORE_ASSETS = [
   './',
   './index.html',
+  './version.js',
   './manifest.webmanifest',
   './icons/icon.svg'
 ];
 
-// Install: precache all core assets required to run the game offline
+// Install: precache all core assets required to run the game offline.
+// The new worker waits until the page asks it to activate (SKIP_WAITING).
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
@@ -21,12 +26,11 @@ self.addEventListener('install', (event) => {
       } catch (err) {
         console.warn('[SW] Error precaching assets:', err);
       }
-      await self.skipWaiting();
     })()
   );
 });
 
-// Activate: remove outdated cache versions and take immediate control
+// Activate: remove outdated cache versions and take control of open pages
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
@@ -45,29 +49,48 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Fetch: cache-first for same-origin static files with network fallback & refresh
+// Messages from the page: activate a waiting update or report the SW version
+self.addEventListener('message', (event) => {
+  const data = event.data || {};
+  if (data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+    return;
+  }
+  if (data.type === 'GET_VERSION' && event.ports && event.ports[0]) {
+    event.ports[0].postMessage({ type: 'VERSION', version: APP_VERSION });
+  }
+});
+
+// Fetch: network-first for navigations and version.js so updates arrive
+// immediately; cache-first for the remaining static assets with refresh.
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.endsWith('/sw.js')) return;
 
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
+      const isNavigation = request.mode === 'navigate';
+      const isVersionAsset = url.pathname.endsWith('/version.js');
 
-      // For page navigations, try network first so updates arrive quickly, then fallback to cache
-      if (request.mode === 'navigate') {
+      if (isNavigation || isVersionAsset) {
+        const cacheKey = isNavigation ? './index.html' : './version.js';
         try {
-          const networkResponse = await fetch(request);
+          const networkResponse = await fetch(request, { cache: 'no-store' });
           if (networkResponse && networkResponse.ok) {
-            cache.put('./index.html', networkResponse.clone());
+            cache.put(cacheKey, networkResponse.clone());
           }
           return networkResponse;
         } catch (_) {
-          const cachedIndex = await cache.match('./index.html');
-          if (cachedIndex) return cachedIndex;
+          const fallback = await cache.match(cacheKey);
+          if (fallback) return fallback;
+          if (isNavigation) {
+            return new Response('Sin conexión', { status: 503, statusText: 'Offline' });
+          }
         }
       }
 
@@ -82,8 +105,7 @@ self.addEventListener('fetch', (event) => {
         }
         return networkResponse;
       } catch (_) {
-        const fallback = await cache.match('./index.html');
-        return fallback || new Response('Sin conexión', { status: 503, statusText: 'Offline' });
+        return new Response('Sin conexión', { status: 503, statusText: 'Offline' });
       }
     })()
   );
