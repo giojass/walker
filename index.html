@@ -1,0 +1,4313 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#e8e4d9">
+  <meta name="description" content="Walker: expedición isométrica de exploración y supervivencia en diez territorios.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Walker">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon.svg">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <title>Walker</title>
+  <style>
+    :root {
+      --bone: #ebe7dc;
+      --paper: #f6f3eb;
+      --sand: #dfd9c9;
+      --ink: #171717;
+      --gray-dark: #57544c;
+      --gray-mid: #8f8a7e;
+      --gray-light: #cfc9ba;
+      --blue: #2f7db3;
+      --blue-bright: #52a9e0;
+      --red: #c9382e;
+      --red-bright: #e85245;
+      --green: #3a8c57;
+      --green-bright: #58b878;
+      --hud-bg: rgba(246, 243, 235, 0.88);
+      --border: 1.5px solid var(--ink);
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "Space Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bone);
+      color: var(--ink);
+      font-family: var(--font-sans);
+    }
+
+    #app {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: var(--bone);
+    }
+
+    canvas#game {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    /* Atmospheric vignette for low energy & damage feedback */
+    .vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      transition: box-shadow 0.25s ease, opacity 0.25s ease;
+      box-shadow: inset 0 0 80px rgba(23, 23, 23, 0.14);
+    }
+
+    .vignette.low-energy {
+      box-shadow: inset 0 0 130px rgba(23, 23, 23, 0.52);
+      animation: energyPulse 1.3s ease-in-out infinite;
+    }
+
+    .vignette.damage-flash {
+      box-shadow: inset 0 0 150px rgba(201, 56, 46, 0.72);
+    }
+
+    @keyframes energyPulse {
+      0%, 100% { opacity: 0.75; }
+      50% { opacity: 1; }
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .cut-corner {
+      background: var(--hud-bg);
+      border: var(--border);
+      border-radius: 6px;
+      box-shadow: 4px 4px 0 rgba(23, 23, 23, 0.14);
+      backdrop-filter: blur(6px);
+    }
+
+    .eyebrow {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gray-dark);
+    }
+
+    /* HUD Layout */
+    #hud {
+      position: fixed;
+      inset: 0;
+      z-index: 15;
+      pointer-events: none;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .level-block {
+      padding: 10px 14px;
+      max-width: min(360px, 56vw);
+      pointer-events: auto;
+    }
+
+    .level-block strong {
+      display: block;
+      font-size: 16px;
+      letter-spacing: -0.01em;
+      margin: 2px 0 3px;
+    }
+
+    .level-block p {
+      font-size: 12px;
+      color: #36342e;
+      line-height: 1.35;
+    }
+
+    .hud-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .icon-button {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      background: var(--hud-bg);
+      color: var(--ink);
+      border: var(--border);
+      border-radius: 6px;
+      padding: 8px 11px;
+      cursor: pointer;
+      box-shadow: 2px 2px 0 rgba(23, 23, 23, 0.14);
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .icon-button:hover {
+      background: #ffffff;
+      transform: translateY(-1px);
+    }
+
+    .icon-button:active {
+      transform: translateY(1px);
+    }
+
+    kbd {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 1px 5px;
+      margin-left: 4px;
+      border: 1px solid var(--ink);
+      border-radius: 4px;
+      background: var(--bone);
+    }
+
+    .status-block {
+      position: fixed;
+      left: max(14px, env(safe-area-inset-left));
+      bottom: max(14px, env(safe-area-inset-bottom));
+      width: min(240px, 46vw);
+      padding: 10px 13px;
+      pointer-events: auto;
+    }
+
+    .status-meters {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .shade-badge {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--blue);
+      margin-bottom: 6px;
+    }
+
+    .meter-row {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      margin-bottom: 3px;
+    }
+
+    .meter {
+      width: 100%;
+      height: 8px;
+      background: var(--sand);
+      border: 1px solid var(--ink);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+
+    .meter i {
+      display: block;
+      height: 100%;
+      width: 100%;
+      background: var(--ink);
+      transition: width 0.12s linear, background-color 0.2s ease;
+    }
+
+    .meter.energy i {
+      background: var(--blue);
+    }
+
+    .meter.energy.critical i {
+      background: var(--red);
+    }
+
+    .inventory {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .inv-chip {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border: 1px solid var(--ink);
+      border-radius: 5px;
+      background: var(--paper);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s ease;
+    }
+
+    .inv-chip:hover {
+      background: #ffffff;
+    }
+
+    .inv-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .desktop-help {
+      position: fixed;
+      right: max(14px, env(safe-area-inset-right));
+      bottom: max(14px, env(safe-area-inset-bottom));
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.05em;
+      color: var(--gray-dark);
+      background: rgba(246, 243, 235, 0.78);
+      border: 1px solid rgba(23, 23, 23, 0.22);
+      border-radius: 5px;
+      padding: 6px 10px;
+      pointer-events: none;
+    }
+
+    .interaction-prompt {
+      position: fixed;
+      left: 50%;
+      bottom: max(58px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      background: var(--ink);
+      color: var(--paper);
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      pointer-events: auto;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+    }
+
+    .interaction-prompt kbd {
+      background: var(--paper);
+      color: var(--ink);
+      margin-left: 0;
+    }
+
+    /* Toast notification */
+    .toast {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      background: var(--ink);
+      color: var(--paper);
+      padding: 9px 18px;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      letter-spacing: 0.04em;
+      border-radius: 6px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+      max-width: min(90vw, 480px);
+      text-align: center;
+      pointer-events: none;
+    }
+
+    /* Non-blocking Level 10 Finale Banner */
+    .discovery-banner {
+      position: fixed;
+      left: 50%;
+      bottom: max(56px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 22;
+      width: min(92vw, 560px);
+      padding: 16px 20px;
+      text-align: center;
+      pointer-events: none;
+      animation: bannerRise 0.7s ease-out both;
+    }
+
+    .discovery-banner h3 {
+      font-size: 18px;
+      letter-spacing: -0.01em;
+      margin: 3px 0 6px;
+      color: var(--green);
+    }
+
+    .discovery-banner p {
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: #2f2d28;
+    }
+
+    .discovery-banner .discovery-hint {
+      margin-top: 8px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      color: var(--gray-dark);
+      text-transform: uppercase;
+    }
+
+    @keyframes bannerRise {
+      from { opacity: 0; transform: translate(-50%, 16px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+
+    /* Overlays (Menu & Journal) */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(235, 231, 220, 0.86);
+      backdrop-filter: blur(5px);
+    }
+
+    #menu {
+      background: linear-gradient(160deg, rgba(246, 243, 235, 0.94) 0%, rgba(226, 220, 205, 0.92) 100%);
+    }
+
+    .sun-disc {
+      position: absolute;
+      width: min(46vh, 340px);
+      height: min(46vh, 340px);
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(201, 56, 46, 0.14) 0%, rgba(201, 56, 46, 0.05) 60%, transparent 72%);
+      border: 1.5px dashed rgba(23, 23, 23, 0.18);
+      top: 8%;
+      right: 10%;
+      pointer-events: none;
+    }
+
+    .menu-panel {
+      position: relative;
+      z-index: 2;
+      width: min(680px, 94vw);
+      max-height: 92vh;
+      overflow-y: auto;
+      padding: 26px 28px;
+      background: var(--paper);
+      border: var(--border);
+      border-radius: 8px;
+      box-shadow: 8px 8px 0 rgba(23, 23, 23, 0.14);
+    }
+
+    .menu-panel h1 {
+      font-size: clamp(28px, 5vw, 44px);
+      line-height: 0.98;
+      letter-spacing: -0.03em;
+      margin: 8px 0 12px;
+    }
+
+    .menu-icon {
+      display: none;
+    }
+
+    .menu-intro {
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: #3a3832;
+      margin-bottom: 18px;
+    }
+
+    .menu-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .primary-button {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 12px 20px;
+      background: var(--ink);
+      color: var(--paper);
+      border: var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+      box-shadow: 3px 3px 0 rgba(23, 23, 23, 0.22);
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .primary-button:hover {
+      background: #2c2c2c;
+      transform: translateY(-1px);
+    }
+
+    .text-button {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 12px 16px;
+      background: transparent;
+      color: var(--ink);
+      border: var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .text-button:hover {
+      background: var(--bone);
+    }
+
+    .level-select-heading {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--gray-dark);
+      margin-bottom: 10px;
+    }
+
+    .level-select-heading i {
+      flex: 1;
+      height: 1px;
+      background: rgba(23, 23, 23, 0.25);
+    }
+
+    .level-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .level-card {
+      padding: 9px 8px;
+      text-align: left;
+      background: var(--bone);
+      border: 1.5px solid var(--ink);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .level-card:hover:not(:disabled) {
+      background: #ffffff;
+      transform: translateY(-2px);
+    }
+
+    .level-card:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      border-style: dashed;
+    }
+
+    .level-card.completed {
+      border-color: var(--green);
+      background: rgba(58, 140, 87, 0.08);
+    }
+
+    .level-card .num {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--gray-dark);
+    }
+
+    .level-card .name {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .menu-foot {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--gray-dark);
+      letter-spacing: 0.08em;
+    }
+
+    /* Journal Overlay */
+    .journal-panel {
+      width: min(760px, 94vw);
+      max-height: 86vh;
+      display: flex;
+      flex-direction: column;
+      padding: 22px;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 12px;
+      border-bottom: 1.5px solid var(--ink);
+      margin-bottom: 14px;
+    }
+
+    .close-button {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 7px 12px;
+      background: var(--ink);
+      color: var(--paper);
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    .journal-layout {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      gap: 18px;
+      overflow: hidden;
+      min-height: 240px;
+    }
+
+    .journal-layout aside h3 {
+      font-size: 16px;
+      margin: 4px 0 8px;
+    }
+
+    .journal-layout aside p {
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: #3a3832;
+    }
+
+    .journal-rule {
+      height: 1px;
+      background: rgba(23, 23, 23, 0.25);
+      margin: 12px 0;
+    }
+
+    .journal-entries {
+      overflow-y: auto;
+      padding-right: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .journal-entry {
+      padding: 11px 13px;
+      background: var(--bone);
+      border: 1px solid rgba(23, 23, 23, 0.35);
+      border-radius: 6px;
+    }
+
+    .journal-entry h4 {
+      font-size: 13.5px;
+      margin: 3px 0 4px;
+    }
+
+    .journal-entry p {
+      font-size: 12px;
+      line-height: 1.45;
+      color: #2f2d28;
+    }
+
+    /* Touch Controls */
+    .touch-controls {
+      position: fixed;
+      inset: 0;
+      z-index: 18;
+      pointer-events: none;
+    }
+
+    .joystick {
+      position: fixed;
+      left: max(20px, env(safe-area-inset-left));
+      bottom: max(118px, env(safe-area-inset-bottom));
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      background: rgba(246, 243, 235, 0.45);
+      border: 1.5px solid rgba(23, 23, 23, 0.5);
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    #joystick-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 44px;
+      height: 44px;
+      margin-left: -22px;
+      margin-top: -22px;
+      border-radius: 50%;
+      background: var(--ink);
+      opacity: 0.78;
+      transition: transform 0.04s linear;
+    }
+
+    .touch-actions {
+      position: fixed;
+      right: max(14px, env(safe-area-inset-right));
+      bottom: max(14px, env(safe-area-inset-bottom));
+      width: 208px;
+      height: 190px;
+      pointer-events: none;
+    }
+
+    .action-stick {
+      --accent: var(--ink);
+      --accent-glow: rgba(23, 23, 23, 0.24);
+      position: absolute;
+      border-radius: 50%;
+      background: radial-gradient(circle at 50% 38%, rgba(246, 243, 235, 0.62), rgba(246, 243, 235, 0.34) 72%);
+      border: 1.5px solid rgba(23, 23, 23, 0.46);
+      box-shadow: inset 0 0 0 1px rgba(246, 243, 235, 0.3), 0 3px 10px rgba(23, 23, 23, 0.08);
+      pointer-events: auto;
+      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: border-color 0.1s ease, box-shadow 0.1s ease, background 0.1s ease;
+    }
+
+    .action-stick::before {
+      content: "";
+      position: absolute;
+      inset: 19%;
+      border-radius: 50%;
+      border: 1px dashed rgba(23, 23, 23, 0.24);
+      pointer-events: none;
+    }
+
+    .action-stick::after {
+      content: "";
+      position: absolute;
+      inset: -1.5px;
+      border-radius: 50%;
+      border: 2px solid var(--accent);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .action-stick.pulse::after {
+      animation: stickPulse 0.34s ease-out;
+    }
+
+    @keyframes stickPulse {
+      0% { opacity: 0.75; transform: scale(1); }
+      100% { opacity: 0; transform: scale(1.24); }
+    }
+
+    .action-stick-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 44%;
+      height: 44%;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      border: 1.5px solid rgba(246, 243, 235, 0.28);
+      background: var(--ink);
+      color: var(--paper);
+      font-family: var(--font-mono);
+      font-size: 8px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      line-height: 1;
+      text-align: center;
+      pointer-events: none;
+      transform: translate(calc(-50% + var(--kx, 0px)), calc(-50% + var(--ky, 0px)));
+      box-shadow: 0 3px 8px rgba(23, 23, 23, 0.3), inset 0 2px 0 rgba(255, 255, 255, 0.16);
+      transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.1s ease, color 0.1s ease, border-color 0.1s ease;
+    }
+
+    .action-stick.engaged .action-stick-knob {
+      transition: transform 0.035s linear, background 0.1s ease, color 0.1s ease, border-color 0.1s ease;
+    }
+
+    .action-stick-ration {
+      right: 14px;
+      top: 0;
+      width: 78px;
+      height: 78px;
+      --accent: var(--green);
+      --accent-glow: rgba(58, 140, 87, 0.28);
+    }
+
+    .action-stick-sprint {
+      left: 0;
+      bottom: 20px;
+      width: 84px;
+      height: 84px;
+      --accent: var(--blue);
+      --accent-glow: rgba(47, 125, 179, 0.28);
+    }
+
+    .action-stick-interact {
+      right: 0;
+      bottom: 0;
+      width: 96px;
+      height: 96px;
+      --accent: var(--ink);
+      --accent-glow: rgba(23, 23, 23, 0.24);
+    }
+
+    .action-stick.active {
+      border-color: var(--accent);
+      background: radial-gradient(circle at 50% 38%, rgba(246, 243, 235, 0.8), rgba(246, 243, 235, 0.55) 72%);
+      box-shadow: inset 0 0 0 1px rgba(246, 243, 235, 0.4), 0 0 0 3px var(--accent-glow);
+    }
+
+    .action-stick-ration.active .action-stick-knob,
+    .action-stick-sprint.active .action-stick-knob {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .action-stick-interact.active .action-stick-knob {
+      background: var(--paper);
+      color: var(--ink);
+      border-color: var(--ink);
+    }
+
+    /* Touch HUD: hide level card and move status meters to the top-left on one line */
+    .touch-mode .level-block {
+      display: none;
+    }
+
+    .touch-mode .hud-top {
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .touch-mode .hud-actions kbd {
+      display: none;
+    }
+
+    .touch-mode .icon-button {
+      padding: 7px 9px;
+      font-size: 10px;
+    }
+
+    .touch-mode .status-block {
+      top: max(12px, env(safe-area-inset-top));
+      left: max(14px, env(safe-area-inset-left));
+      bottom: auto;
+      width: min(300px, 46vw);
+      padding: 0;
+      background: transparent;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      backdrop-filter: none;
+    }
+
+    .touch-mode .status-meters {
+      flex-direction: row;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .touch-mode .status-meter {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+
+    .touch-mode .meter-row {
+      font-size: 9px;
+      letter-spacing: 0.05em;
+      margin-bottom: 2px;
+    }
+
+    .touch-mode .meter {
+      height: 7px;
+      margin-bottom: 3px;
+    }
+
+    .touch-mode .shade-badge {
+      margin-bottom: 4px;
+      font-size: 9px;
+    }
+
+    .touch-mode .inventory {
+      margin-top: 2px;
+      gap: 4px;
+    }
+
+    .touch-mode .inv-chip {
+      font-size: 9px;
+      padding: 3px 6px;
+    }
+
+    /* Mobile / Touch Menu Redesign */
+    .touch-mode #menu {
+      padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    }
+
+    .touch-mode #menu .sun-disc {
+      width: min(58vh, 280px);
+      height: min(58vh, 280px);
+      top: 50%;
+      right: 4%;
+      transform: translateY(-50%);
+    }
+
+    .touch-mode .menu-panel {
+      width: min(860px, 96vw);
+      max-height: 94dvh;
+      padding: 12px 14px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      grid-template-areas:
+        "hero actions"
+        "levels levels"
+        "foot foot";
+      column-gap: 14px;
+      row-gap: 10px;
+      align-items: center;
+      box-shadow: 5px 5px 0 rgba(23, 23, 23, 0.14);
+    }
+
+    .touch-mode .menu-hero {
+      grid-area: hero;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .touch-mode .menu-icon {
+      display: block;
+      width: clamp(64px, 17vh, 96px);
+      height: clamp(64px, 17vh, 96px);
+      flex: 0 0 auto;
+      border: var(--border);
+      border-radius: 12px;
+      background: var(--bone);
+      box-shadow: 3px 3px 0 rgba(23, 23, 23, 0.16);
+    }
+
+    .touch-mode .menu-hero-copy {
+      min-width: 0;
+    }
+
+    .touch-mode .menu-hero .eyebrow {
+      font-size: 8.5px;
+      line-height: 1.25;
+    }
+
+    .touch-mode .menu-panel h1 {
+      font-size: clamp(30px, 6.4vh, 42px);
+      letter-spacing: -0.04em;
+      margin: 2px 0 4px;
+    }
+
+    .touch-mode .menu-intro {
+      font-size: 11px;
+      line-height: 1.35;
+      margin-bottom: 0;
+    }
+
+    .touch-mode .menu-intro br {
+      display: none;
+    }
+
+    .touch-mode .menu-actions {
+      grid-area: actions;
+      min-width: 0;
+    }
+
+    .touch-mode .menu-buttons {
+      margin-bottom: 0;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .touch-mode .primary-button {
+      padding: 10px 14px;
+      font-size: 11px;
+    }
+
+    .touch-mode .text-button {
+      padding: 10px 12px;
+      font-size: 11px;
+    }
+
+    .touch-mode .menu-levels {
+      grid-area: levels;
+      min-width: 0;
+    }
+
+    .touch-mode .level-select-heading {
+      margin-bottom: 6px;
+      font-size: 9px;
+    }
+
+    .touch-mode .level-grid {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+      margin-bottom: 0;
+    }
+
+    .touch-mode .level-card {
+      padding: 6px 8px;
+    }
+
+    .touch-mode .level-card .num {
+      font-size: 9px;
+    }
+
+    .touch-mode .level-card .name {
+      font-size: 10.5px;
+    }
+
+    .touch-mode .menu-foot {
+      grid-area: foot;
+      font-size: 9px;
+      text-align: right;
+    }
+
+    /* Rotate Device Prompt for Mobile Portrait */
+    .rotate-device {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: var(--bone);
+      color: var(--ink);
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+    }
+
+    .rotate-symbol {
+      font-size: 46px;
+      margin-bottom: 10px;
+    }
+
+    @media (max-width: 720px) {
+      .level-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .journal-layout {
+        grid-template-columns: 1fr;
+      }
+      .desktop-help {
+        display: none;
+      }
+    }
+
+    @media (hover: none) and (pointer: coarse) and (orientation: portrait) and (max-width: 640px) {
+      .rotate-device {
+        display: flex;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main id="app">
+    <canvas id="game" aria-label="Territorio isométrico de Walker"></canvas>
+    <div id="vignette" class="vignette" aria-hidden="true"></div>
+
+    <!-- In-Game HUD -->
+    <section id="hud" class="hidden" aria-label="Información de la expedición">
+      <div class="hud-top">
+        <div class="level-block cut-corner">
+          <span id="level-number" class="eyebrow">NIVEL 01 / 10</span>
+          <strong id="level-name">El despertar</strong>
+          <p id="objective">Alcanza el monolito.</p>
+        </div>
+        <div class="hud-actions">
+          <button id="sound-button" class="icon-button" type="button" aria-label="Activar o silenciar sonido">SONIDO: ON</button>
+          <button id="journal-button" class="icon-button" type="button">BITÁCORA <kbd>J</kbd></button>
+          <button id="menu-button" class="icon-button" type="button" aria-label="Volver al menú principal">MENÚ <kbd>M</kbd></button>
+        </div>
+      </div>
+
+      <div class="status-block cut-corner">
+        <div id="shade-indicator" class="shade-badge hidden">● REFUGIO DE SOMBRA</div>
+        <div class="status-meters">
+          <div class="status-meter">
+            <div class="meter-row"><span>INTEGRIDAD</span><span id="health-value">100</span></div>
+            <div class="meter"><i id="health-bar"></i></div>
+          </div>
+          <div class="status-meter">
+            <div class="meter-row"><span>ENERGÍA</span><span id="energy-value">100</span></div>
+            <div class="meter energy" id="energy-meter"><i id="energy-bar"></i></div>
+          </div>
+        </div>
+        <div id="inventory" class="inventory" aria-label="Inventario"></div>
+      </div>
+
+      <div id="desktop-help" class="desktop-help">WASD / FLECHAS · MOVER &nbsp;|&nbsp; SHIFT · CORRER &nbsp;|&nbsp; E / CLIC · INTERACTUAR &nbsp;|&nbsp; 1 · BROTE &nbsp;|&nbsp; R · REINICIAR &nbsp;|&nbsp; M · MENÚ</div>
+      <div id="interaction-prompt" class="interaction-prompt hidden"><kbd>E</kbd><span id="interaction-text">Interactuar</span></div>
+    </section>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- Non-blocking Level 10 Discovery Banner -->
+    <div id="discovery-banner" class="discovery-banner cut-corner hidden" role="status" aria-live="polite">
+      <span class="eyebrow">DESCUBRIMIENTO FINAL · ARCHIVO BLANCO DESPIERTO</span>
+      <h3>EL CARTÓGRAFO-SEMILLA</h3>
+      <p id="discovery-text"></p>
+      <div class="discovery-hint">Explora la ciudadela renovada o pulsa [M] para volver al Menú Principal</div>
+    </div>
+
+    <!-- Main Menu -->
+    <section id="menu" class="overlay">
+      <div class="sun-disc" aria-hidden="true"></div>
+      <div class="menu-panel">
+        <div class="menu-hero">
+          <img class="menu-icon" src="./icons/icon.svg" alt="" width="512" height="512" decoding="async">
+          <div class="menu-hero-copy">
+            <span class="eyebrow">EXPEDICIÓN ISOMÉTRICA · DIEZ TERRITORIOS</span>
+            <h1>Walker</h1>
+            <p class="menu-intro">Un desierto sin memoria. Una figura blanca.<br>Refúgiate bajo la sombra, usa los bloques elevados para evadir las zonas carmesí y esquiva las espinas vivas.</p>
+          </div>
+        </div>
+        <div class="menu-actions">
+          <div class="menu-buttons">
+            <button id="continue-button" class="primary-button" type="button">INICIAR EXPEDICIÓN</button>
+            <button id="new-button" class="text-button" type="button">NUEVA EXPEDICIÓN</button>
+            <button id="install-button" class="text-button hidden" type="button">INSTALAR APP</button>
+          </div>
+        </div>
+        <div class="menu-levels">
+          <div class="level-select-heading"><span>REGISTROS DE CAMPO</span><i></i></div>
+          <div id="level-grid" class="level-grid" aria-label="Selección de nivel"></div>
+        </div>
+        <p class="menu-foot">Explora · Sobrevive · Evade · Registra</p>
+      </div>
+    </section>
+
+    <!-- Journal Overlay -->
+    <section id="journal" class="overlay hidden" aria-label="Bitácora de exploración">
+      <div class="journal-panel cut-corner">
+        <header class="panel-header">
+          <div><span class="eyebrow">ARCHIVO PERSONAL</span><h2>BITÁCORA</h2></div>
+          <button id="close-journal" class="close-button" type="button" aria-label="Cerrar bitácora">CERRAR ×</button>
+        </header>
+        <div class="journal-layout">
+          <aside>
+            <span class="eyebrow">TERRITORIO ACTUAL</span>
+            <h3 id="journal-level">01 · El despertar</h3>
+            <p id="journal-objective"></p>
+            <div class="journal-rule"></div>
+            <p id="journal-progress"></p>
+          </aside>
+          <div id="journal-entries" class="journal-entries"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Touch Controls (Mobile / Tablet) -->
+    <section id="touch-controls" class="touch-controls hidden" aria-label="Controles táctiles">
+      <div id="joystick" class="joystick"><div id="joystick-knob"></div></div>
+      <div class="touch-actions" aria-label="Palancas de acción">
+        <div id="stick-ration" class="action-stick action-stick-ration" role="group" aria-label="Palanca de brote: empuja para consumir">
+          <div id="stick-ration-knob" class="action-stick-knob">BROTE</div>
+        </div>
+        <div id="stick-sprint" class="action-stick action-stick-sprint" role="group" aria-label="Palanca de correr: mantén empujada para correr">
+          <div id="stick-sprint-knob" class="action-stick-knob">CORRER</div>
+        </div>
+        <div id="stick-interact" class="action-stick action-stick-interact" role="group" aria-label="Palanca de acción: empuja para interactuar">
+          <div id="stick-interact-knob" class="action-stick-knob">ACCIÓN</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="rotate-device" class="rotate-device">
+      <div class="rotate-symbol" aria-hidden="true">▱</div>
+      <h2>GIRA EL DISPOSITIVO</h2>
+      <p>La expedición está diseñada para pantalla horizontal.</p>
+    </section>
+  </main>
+
+  <script>
+    'use strict';
+
+    /* =========================================================================
+       1. PALETTE & CONSTANTS (MOEBIUS LIGNE CLAIRE)
+       ========================================================================= */
+    const PALETTE = {
+      bone: '#ebe7dc',
+      paper: '#f6f3eb',
+      sand: '#dfd9c9',
+      sandLight: '#e9e4d7',
+      sandMid: '#d4cebd',
+      sandDark: '#c2bba9',
+      cliffLeft: '#c7c1b0',
+      cliffRight: '#aba595',
+      ink: '#171717',
+      white: '#fbfaf6',
+      grayDark: '#57544c',
+      grayMid: '#8f8a7e',
+      blue: '#2f7db3',
+      blueBright: '#52a9e0',
+      red: '#c9382e',
+      redBright: '#eb5547',
+      green: '#3a8c57',
+      greenBright: '#58b878'
+    };
+
+    const TILE_W = 84;
+    const TILE_H = 42;
+    const ELEV_H = 18;
+    const STORAGE_KEY = 'bitacora_caminante_v3';
+
+    /* =========================================================================
+       2. TEN TERRITORIES DEFINITION & NARRATIVE
+       ========================================================================= */
+    const LEVELS = [
+      {
+        id: 1,
+        name: 'El despertar',
+        intro: 'Despiertas sin nombre sobre una meseta pálida. El monolito del norte vibra.',
+        objective: 'Alcanza y activa el Monolito del Norte.',
+        goalType: 'monolith',
+        goalCount: 0,
+        size: 15,
+        ambientDrain: 2.0,
+        arches: 2,
+        condensers: 2,
+        shoots: 2,
+        pillars: 6,
+        hazards: [
+          { type: 'chaser', speed: 1.55, radius: 1.05 }
+        ],
+        thornPlants: [
+          { mode: 'single', cooldown: 2.7 }
+        ],
+        loreTitle: 'Fragmento I · La túnica blanca',
+        loreText: 'No recuerdas cómo llegaste aquí, pero la arena reconoce tus pasos. Bajo el yeso seco resuena un pulso geométrico antiguo.'
+      },
+      {
+        id: 2,
+        name: 'Dunas de cal',
+        intro: 'El sol muerde con fuerza. Dos balizas mudas bloquean el paso del monolito.',
+        objective: 'Sincroniza 2 Balizas de Resonancia y activa el Monolito.',
+        goalType: 'beacons',
+        goalCount: 2,
+        size: 16,
+        ambientDrain: 2.3,
+        arches: 3,
+        condensers: 2,
+        shoots: 2,
+        pillars: 7,
+        hazards: [
+          { type: 'chaser', speed: 1.7, radius: 1.05 },
+          { type: 'dasher', speed: 1.35, radius: 1.0 }
+        ],
+        thornPlants: [
+          { mode: 'single', cooldown: 2.5 },
+          { mode: 'single', cooldown: 2.9 }
+        ],
+        loreTitle: 'Fragmento II · Sombras talladas',
+        loreText: 'Los arcos no fueron erigidos para adorar al cielo, sino para medir el ángulo exacto en que la vida puede respirar.'
+      },
+      {
+        id: 3,
+        name: 'Campo de agujas',
+        intro: 'Suculentas espinosas defienden viejos cristales de memoria enterrados.',
+        objective: 'Recolecta 3 Ecos Minerales y alcanza el Monolito.',
+        goalType: 'samples',
+        goalCount: 3,
+        size: 17,
+        ambientDrain: 2.4,
+        arches: 3,
+        condensers: 2,
+        shoots: 3,
+        pillars: 9,
+        hazards: [
+          { type: 'dasher', speed: 1.45, radius: 1.05 },
+          { type: 'chaser', speed: 1.75, radius: 1.0 }
+        ],
+        thornPlants: [
+          { mode: 'single', cooldown: 2.3 },
+          { mode: 'burst', cooldown: 3.1 },
+          { mode: 'single', cooldown: 2.6 }
+        ],
+        loreTitle: 'Fragmento III · Flora de defensa',
+        loreText: 'Las plantas han endurecido su savia en púas balísticas. No atacan por odio: protegen los últimos depósitos de agua.'
+      },
+      {
+        id: 4,
+        name: 'Sombra partida',
+        intro: 'El calor aquí drena la energía en segundos. Salta de arco en arco.',
+        objective: 'Sincroniza 3 Balizas usando las sombras como refugio.',
+        goalType: 'beacons',
+        goalCount: 3,
+        size: 18,
+        ambientDrain: 3.1,
+        arches: 4,
+        condensers: 3,
+        shoots: 3,
+        pillars: 8,
+        hazards: [
+          { type: 'dasher', speed: 1.55, radius: 1.05 },
+          { type: 'dasher', speed: 1.5, radius: 1.0 },
+          { type: 'chaser', speed: 1.85, radius: 1.05 }
+        ],
+        thornPlants: [
+          { mode: 'burst', cooldown: 2.9 },
+          { mode: 'single', cooldown: 2.4 }
+        ],
+        loreTitle: 'Fragmento IV · Calor blanco',
+        loreText: 'Las anomalías rojas responden al pulso cardíaco. Cuando corres sin aliento, te detectan desde más lejos.'
+      },
+      {
+        id: 5,
+        name: 'La antena caída',
+        intro: 'Tres repetidores quebrados aún conservan las coordenadas de la ciudadela.',
+        objective: 'Alinea 3 Repetidores de Señal y activa el Monolito.',
+        goalType: 'relays',
+        goalCount: 3,
+        size: 18,
+        ambientDrain: 2.6,
+        arches: 3,
+        condensers: 3,
+        shoots: 3,
+        pillars: 10,
+        hazards: [
+          { type: 'hybrid', speed: 1.85, radius: 1.1 },
+          { type: 'dasher', speed: 1.6, radius: 1.0 },
+          { type: 'chaser', speed: 1.8, radius: 1.05 }
+        ],
+        thornPlants: [
+          { mode: 'burst', cooldown: 2.7 },
+          { mode: 'single', cooldown: 2.2 },
+          { mode: 'burst', cooldown: 3.0 }
+        ],
+        loreTitle: 'Fragmento V · Transmisión abierta',
+        loreText: 'La señal no viene del espacio exterior. Nace diez metros por debajo de tu propia huella.'
+      },
+      {
+        id: 6,
+        name: 'Salar carmesí',
+        intro: 'Una planicie abierta recorrida por círculos térmicos depredadores.',
+        objective: 'Recupera 4 Ecos Minerales y cruza el Monolito.',
+        goalType: 'samples',
+        goalCount: 4,
+        size: 19,
+        ambientDrain: 2.9,
+        arches: 4,
+        condensers: 3,
+        shoots: 3,
+        pillars: 9,
+        hazards: [
+          { type: 'chaser', speed: 2.0, radius: 1.1 },
+          { type: 'dasher', speed: 1.65, radius: 1.05 },
+          { type: 'hybrid', speed: 1.9, radius: 1.1 },
+          { type: 'dasher', speed: 1.6, radius: 1.0 }
+        ],
+        thornPlants: [
+          { mode: 'fan', cooldown: 3.3 },
+          { mode: 'burst', cooldown: 2.8 },
+          { mode: 'single', cooldown: 2.2 }
+        ],
+        loreTitle: 'Fragmento VI · Fiebre del suelo',
+        loreText: 'El salar fue un mar de condensación artificial. Sus válvulas se sobrecalentaron y ahora vagan buscando equilibrio.'
+      },
+      {
+        id: 7,
+        name: 'Terrazas del eco',
+        intro: 'Escalones de piedra esculpida donde las espinas barren en abanico.',
+        objective: 'Sincroniza 4 Balizas entre las terrazas elevadas.',
+        goalType: 'beacons',
+        goalCount: 4,
+        size: 20,
+        ambientDrain: 2.8,
+        arches: 4,
+        condensers: 3,
+        shoots: 4,
+        pillars: 11,
+        hazards: [
+          { type: 'hybrid', speed: 1.95, radius: 1.1 },
+          { type: 'chaser', speed: 2.05, radius: 1.05 },
+          { type: 'dasher', speed: 1.7, radius: 1.05 }
+        ],
+        thornPlants: [
+          { mode: 'fan', cooldown: 3.1 },
+          { mode: 'fan', cooldown: 3.4 },
+          { mode: 'burst', cooldown: 2.6 },
+          { mode: 'single', cooldown: 2.1 }
+        ],
+        loreTitle: 'Fragmento VII · Los arquitectos mudos',
+        loreText: 'Cada terraza repite la silueta de una semilla vista al microscopio. Quien trazó este desierto planeaba su regreso.'
+      },
+      {
+        id: 8,
+        name: 'Jardín de espinas',
+        intro: 'Un laberinto vegetal hostil. Usa los pilares de cal como escudo.',
+        objective: 'Recolecta 4 Ecos entre la flora hostil y alcanza el Monolito.',
+        goalType: 'samples',
+        goalCount: 4,
+        size: 20,
+        ambientDrain: 2.9,
+        arches: 4,
+        condensers: 3,
+        shoots: 4,
+        pillars: 13,
+        hazards: [
+          { type: 'hybrid', speed: 2.0, radius: 1.1 },
+          { type: 'hybrid', speed: 1.9, radius: 1.05 },
+          { type: 'dasher', speed: 1.75, radius: 1.0 }
+        ],
+        thornPlants: [
+          { mode: 'fan', cooldown: 2.9 },
+          { mode: 'burst', cooldown: 2.4 },
+          { mode: 'fan', cooldown: 3.2 },
+          { mode: 'burst', cooldown: 2.6 },
+          { mode: 'single', cooldown: 2.0 }
+        ],
+        loreTitle: 'Fragmento VIII · Savia de memoria',
+        loreText: 'Las espinas contienen microfilamentos de vidrio. Al rozarlas, escuchas retazos de conversaciones humanas olvidadas.'
+      },
+      {
+        id: 9,
+        name: 'El umbral blanco',
+        intro: 'La última barrera antes del archivo. El desierto concentra todas sus defensas.',
+        objective: 'Alinea 4 Repetidores y abre el paso al Archivo Blanco.',
+        goalType: 'relays',
+        goalCount: 4,
+        size: 21,
+        ambientDrain: 3.2,
+        arches: 5,
+        condensers: 4,
+        shoots: 4,
+        pillars: 12,
+        hazards: [
+          { type: 'hybrid', speed: 2.1, radius: 1.15 },
+          { type: 'dasher', speed: 1.85, radius: 1.1 },
+          { type: 'chaser', speed: 2.15, radius: 1.05 },
+          { type: 'hybrid', speed: 2.0, radius: 1.1 }
+        ],
+        thornPlants: [
+          { mode: 'fan', cooldown: 2.8 },
+          { mode: 'fan', cooldown: 3.0 },
+          { mode: 'burst', cooldown: 2.3 },
+          { mode: 'burst', cooldown: 2.5 }
+        ],
+        loreTitle: 'Fragmento IX · El nombre del caminante',
+        loreText: 'No eres un náufrago. Eres un portador de esporas en cápsula blanca, despertado para reunir los diez vectores de lluvia.'
+      },
+      {
+        id: 10,
+        name: 'El archivo blanco',
+        intro: 'La ciudadela silenciosa. Tres obeliscos aguardan la chispa final.',
+        objective: 'Activa los 3 Obeliscos de la Tríada para despertar el desierto.',
+        goalType: 'triad',
+        goalCount: 3,
+        size: 22,
+        ambientDrain: 3.0,
+        arches: 5,
+        condensers: 4,
+        shoots: 5,
+        pillars: 12,
+        hazards: [
+          { type: 'hybrid', speed: 2.15, radius: 1.15 },
+          { type: 'hybrid', speed: 2.05, radius: 1.1 },
+          { type: 'dasher', speed: 1.9, radius: 1.1 },
+          { type: 'chaser', speed: 2.2, radius: 1.05 }
+        ],
+        thornPlants: [
+          { mode: 'fan', cooldown: 2.7 },
+          { mode: 'fan', cooldown: 2.9 },
+          { mode: 'burst', cooldown: 2.2 },
+          { mode: 'fan', cooldown: 3.1 }
+        ],
+        loreTitle: 'Descubrimiento · El Cartógrafo-Semilla',
+        loreText: 'Al cerrarse la Tríada, la arena se abre como un mapa vivo. Tu bitácora no registraba un mundo muerto: sembraba la memoria exacta que el suelo necesitaba para volver a brotar.'
+      }
+    ];
+
+    /* =========================================================================
+       3. PROCEDURAL WEB AUDIO ENGINE
+       ========================================================================= */
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+      }
+
+      unlock() {
+        if (!this.enabled) return;
+        try {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        } catch (_) {
+          // Audio blocked by browser policy; continue silently
+        }
+      }
+
+      playTone(freq, duration, type = 'sine', volume = 0.06, slideTo = null) {
+        if (!this.enabled || !this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slideTo !== null) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
+          }
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(volume, now + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.03);
+        } catch (_) {}
+      }
+
+      playStep(sprinting) {
+        this.playTone(sprinting ? 145 : 105, 0.055, 'triangle', sprinting ? 0.032 : 0.02, 55);
+      }
+
+      playDrink() {
+        this.playTone(420, 0.2, 'sine', 0.055, 680);
+        setTimeout(() => this.playTone(620, 0.24, 'sine', 0.045, 860), 90);
+      }
+
+      playPickup() {
+        this.playTone(523.25, 0.16, 'triangle', 0.055, 659.25);
+        setTimeout(() => this.playTone(783.99, 0.22, 'sine', 0.05, 987.77), 80);
+      }
+
+      playChime() {
+        [392, 523.25, 659.25, 783.99].forEach((f, i) => {
+          setTimeout(() => this.playTone(f, 0.42, 'sine', 0.048, f * 1.01), i * 75);
+        });
+      }
+
+      playDashWarning() {
+        this.playTone(260, 0.18, 'sawtooth', 0.032, 460);
+      }
+
+      playThornFire() {
+        this.playTone(580, 0.11, 'triangle', 0.035, 190);
+      }
+
+      playDamage() {
+        this.playTone(150, 0.22, 'sawtooth', 0.065, 52);
+      }
+
+      playHeartbeat() {
+        this.playTone(68, 0.11, 'sine', 0.06, 44);
+        setTimeout(() => this.playTone(58, 0.13, 'sine', 0.045, 40), 140);
+      }
+
+      playTransitionSweep(isRespawn = false) {
+        if (!this.enabled || !this.ctx) return;
+        if (isRespawn) {
+          this.playTone(210, 0.55, 'triangle', 0.06, 95);
+          setTimeout(() => this.playTone(165, 0.45, 'sine', 0.048, 220), 250);
+          return;
+        }
+        [293.66, 440, 587.33, 880].forEach((f, i) => {
+          setTimeout(() => this.playTone(f, 0.8, 'sine', 0.045, f * 1.03), i * 85);
+        });
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    /* =========================================================================
+       4. SAFE PERSISTENCE & DOM CACHE
+       ========================================================================= */
+    const defaultSave = () => ({
+      unlocked: 1,
+      completed: [],
+      journal: [
+        {
+          id: 'intro',
+          tag: 'REGISTRO 00',
+          title: 'Inicio de la bitácora',
+          text: 'Una figura blanca en un horizonte de cal. Busca la sombra bajo los arcos para recuperar el aliento y aprovecha los bloques elevados frente a las anomalías carmesí.'
+        }
+      ]
+    });
+
+    function loadSave() {
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultSave();
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed.unlocked !== 'number') return defaultSave();
+        return parsed;
+      } catch (_) {
+        return defaultSave();
+      }
+    }
+
+    let saveData = loadSave();
+
+    function persistSave() {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+      } catch (_) {
+        // Ignore storage errors in restricted iframes
+      }
+    }
+
+    const dom = {
+      canvas: document.getElementById('game'),
+      vignette: document.getElementById('vignette'),
+      hud: document.getElementById('hud'),
+      levelNumber: document.getElementById('level-number'),
+      levelName: document.getElementById('level-name'),
+      objective: document.getElementById('objective'),
+      soundBtn: document.getElementById('sound-button'),
+      journalBtn: document.getElementById('journal-button'),
+      menuBtn: document.getElementById('menu-button'),
+      shadeIndicator: document.getElementById('shade-indicator'),
+      healthValue: document.getElementById('health-value'),
+      healthBar: document.getElementById('health-bar'),
+      energyValue: document.getElementById('energy-value'),
+      energyBar: document.getElementById('energy-bar'),
+      energyMeter: document.getElementById('energy-meter'),
+      inventory: document.getElementById('inventory'),
+      prompt: document.getElementById('interaction-prompt'),
+      promptText: document.getElementById('interaction-text'),
+      toast: document.getElementById('toast'),
+      discoveryBanner: document.getElementById('discovery-banner'),
+      discoveryText: document.getElementById('discovery-text'),
+      menu: document.getElementById('menu'),
+      continueBtn: document.getElementById('continue-button'),
+      newBtn: document.getElementById('new-button'),
+      installBtn: document.getElementById('install-button'),
+      levelGrid: document.getElementById('level-grid'),
+      journal: document.getElementById('journal'),
+      closeJournal: document.getElementById('close-journal'),
+      journalLevel: document.getElementById('journal-level'),
+      journalObjective: document.getElementById('journal-objective'),
+      journalProgress: document.getElementById('journal-progress'),
+      journalEntries: document.getElementById('journal-entries'),
+      touchControls: document.getElementById('touch-controls'),
+      joystick: document.getElementById('joystick'),
+      joystickKnob: document.getElementById('joystick-knob'),
+      stickRation: document.getElementById('stick-ration'),
+      stickRationKnob: document.getElementById('stick-ration-knob'),
+      stickSprint: document.getElementById('stick-sprint'),
+      stickSprintKnob: document.getElementById('stick-sprint-knob'),
+      stickInteract: document.getElementById('stick-interact'),
+      stickInteractKnob: document.getElementById('stick-interact-knob')
+    };
+
+    const ctx = dom.canvas.getContext('2d');
+    const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    document.body.classList.toggle('touch-mode', isTouchDevice);
+
+    /* =========================================================================
+       5. GAME STATE
+       ========================================================================= */
+    const state = {
+      mode: 'menu', // 'menu' | 'playing' | 'journal'
+      levelIndex: 0,
+      level: LEVELS[0],
+      size: 15,
+      grid: [],
+      objects: [],
+      hazards: [],
+      projectiles: [],
+      scorchTrails: [],
+      particles: [],
+      footprints: [],
+      windStreaks: [],
+      camera: { x: 0, y: 0 },
+      viewW: window.innerWidth || 960,
+      viewH: window.innerHeight || 600,
+      dpr: Math.min(window.devicePixelRatio || 1, 2),
+      keys: {},
+      joy: { active: false, dx: 0, dy: 0, touchId: null },
+      touchSprinting: false,
+      moveTarget: null,
+      interactTarget: null,
+      goalProgress: 0,
+      exitUnlocked: false,
+      bloomActive: false,
+      bloomWave: 0,
+      shake: 0,
+      damageFlash: 0,
+      heartbeatTimer: 0,
+      toastTimer: 0,
+      time: 0,
+      discoveredHazards: { red: false, thorn: false },
+      transition: {
+        active: false,
+        phase: 'out', // 'out' | 'in'
+        timer: 0,
+        outDuration: 1.05,
+        inDuration: 0.95,
+        originX: 0,
+        originY: 0,
+        targetLevelIndex: 0,
+        type: 'level', // 'level' | 'respawn'
+        eyebrow: '',
+        title: '',
+        subtitle: ''
+      },
+      player: {
+        x: 2.5,
+        y: 12.5,
+        vx: 0,
+        vy: 0,
+        speed: 0,
+        facingX: 0.7,
+        facingY: -0.7,
+        walkPhase: 0,
+        stepAccum: 0,
+        sprinting: false,
+        inShade: false,
+        health: 100,
+        energy: 100,
+        rations: 1,
+        interactAnim: 0,
+        invulnTimer: 0,
+        hitFlash: 0,
+        scarf: []
+      }
+    };
+
+    /* =========================================================================
+       6. UTILITIES, PROJECTION & COLLISION HELPERS
+       ========================================================================= */
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const dist2D = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
+
+    function hash2(x, y, seed = 1) {
+      const n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453;
+      return n - Math.floor(n);
+    }
+
+    function createRng(seed) {
+      let s = (seed * 9301 + 49297) % 233280;
+      return () => {
+        s = (s * 9301 + 49297) % 233280;
+        return s / 233280;
+      };
+    }
+
+    function worldToScreen(wx, wy, elev = 0, useCamera = true) {
+      const isoX = (wx - wy) * (TILE_W * 0.5);
+      const isoY = (wx + wy) * (TILE_H * 0.5) - elev * ELEV_H;
+      if (!useCamera) return { x: isoX, y: isoY };
+      return {
+        x: isoX - state.camera.x + state.viewW * 0.5,
+        y: isoY - state.camera.y + state.viewH * 0.5
+      };
+    }
+
+    function screenToWorld(sx, sy) {
+      const cx = sx - state.viewW * 0.5 + state.camera.x;
+      const cy = sy - state.viewH * 0.5 + state.camera.y;
+      let wx = (cx / (TILE_W * 0.5) + cy / (TILE_H * 0.5)) * 0.5;
+      let wy = (cy / (TILE_H * 0.5) - cx / (TILE_W * 0.5)) * 0.5;
+      const estElev = getElevationAt(wx, wy);
+      const cyAdj = cy + estElev * ELEV_H;
+      wx = (cx / (TILE_W * 0.5) + cyAdj / (TILE_H * 0.5)) * 0.5;
+      wy = (cyAdj / (TILE_H * 0.5) - cx / (TILE_W * 0.5)) * 0.5;
+      return { x: wx, y: wy };
+    }
+
+    function getElevationAt(wx, wy) {
+      const tx = clamp(Math.floor(wx), 0, state.size - 1);
+      const ty = clamp(Math.floor(wy), 0, state.size - 1);
+      if (!state.grid[ty] || !state.grid[ty][tx]) return 0;
+      return state.grid[ty][tx].elev;
+    }
+
+    function canStandAt(nx, ny, fromX, fromY) {
+      if (nx < 0.55 || nx > state.size - 0.55 || ny < 0.55 || ny > state.size - 0.55) return false;
+      const curElev = getElevationAt(fromX, fromY);
+      const nextElev = getElevationAt(nx, ny);
+      if (Math.abs(nextElev - curElev) > 1.05) return false;
+      for (const obj of state.objects) {
+        if (!obj.solid) continue;
+        if (dist2D(nx, ny, obj.x, obj.y) < obj.radius + 0.28) return false;
+      }
+      return true;
+    }
+
+    // Red circular zones cannot climb higher elevation blocks or pass through solid obstacles
+    function canHazardStandAt(nx, ny, curElev, radius) {
+      if (nx < 0.85 || nx > state.size - 0.85 || ny < 0.85 || ny > state.size - 0.85) return false;
+      const pad = Math.min(0.42, radius * 0.38);
+      const samplePoints = [
+        [nx, ny],
+        [nx + pad, ny],
+        [nx - pad, ny],
+        [nx, ny + pad],
+        [nx, ny - pad]
+      ];
+      for (const [sx, sy] of samplePoints) {
+        if (getElevationAt(sx, sy) > curElev) return false;
+      }
+      for (const obj of state.objects) {
+        if (!obj.solid) continue;
+        if (dist2D(nx, ny, obj.x, obj.y) < obj.radius + radius * 0.42) return false;
+      }
+      return true;
+    }
+
+    // Axis-independent sliding so red hazards glide along raised block edges without climbing
+    function moveHazard(h, dx, dy) {
+      const curElev = getElevationAt(h.x, h.y);
+      let moved = false;
+      const nx = clamp(h.x + dx, 0.85, state.size - 0.85);
+      if (canHazardStandAt(nx, h.y, curElev, h.radius)) {
+        h.x = nx;
+        moved = true;
+      }
+      const nextElev = getElevationAt(h.x, h.y);
+      const ny = clamp(h.y + dy, 0.85, state.size - 0.85);
+      if (canHazardStandAt(h.x, ny, nextElev, h.radius)) {
+        h.y = ny;
+        moved = true;
+      }
+      return moved;
+    }
+
+    // Raycast dash telegraph endpoint so warning line stops cleanly at raised blocks and pillars
+    function computeHazardDashTarget(h, dirX, dirY, maxDist) {
+      const curElev = getElevationAt(h.x, h.y);
+      let tx = h.x;
+      let ty = h.y;
+      const steps = 16;
+      const stepDist = maxDist / steps;
+      for (let i = 1; i <= steps; i++) {
+        const nx = clamp(h.x + dirX * stepDist * i, 0.85, state.size - 0.85);
+        const ny = clamp(h.y + dirY * stepDist * i, 0.85, state.size - 0.85);
+        if (!canHazardStandAt(nx, ny, curElev, h.radius)) break;
+        tx = nx;
+        ty = ny;
+      }
+      return { x: tx, y: ty };
+    }
+
+    function addJournalEntry(id, tag, title, text) {
+      if (saveData.journal.some(e => e.id === id)) return;
+      saveData.journal.unshift({ id, tag, title, text });
+      persistSave();
+    }
+
+    function showToast(msg, duration = 2.8) {
+      dom.toast.textContent = msg;
+      dom.toast.classList.remove('hidden');
+      state.toastTimer = duration;
+    }
+
+    function spawnBurst(x, y, color, count = 10) {
+      const z = getElevationAt(x, y);
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const spd = 0.8 + Math.random() * 2.2;
+        state.particles.push({
+          x,
+          y,
+          z: z * 0.6 + 0.3,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          vz: 1.2 + Math.random() * 1.8,
+          color,
+          size: 2 + Math.random() * 2.5,
+          life: 0.45 + Math.random() * 0.45,
+          maxLife: 0.9
+        });
+      }
+    }
+
+    function initScarf() {
+      const p = state.player;
+      const elev = getElevationAt(p.x, p.y);
+      const pos = worldToScreen(p.x, p.y, elev, false);
+      p.scarf = [];
+      for (let i = 0; i < 6; i++) {
+        p.scarf.push({ x: pos.x - i * 4, y: pos.y - 26 + i * 1.5 });
+      }
+    }
+
+    function initWind() {
+      state.windStreaks = [];
+      for (let i = 0; i < 24; i++) {
+        state.windStreaks.push({
+          x: Math.random() * state.viewW,
+          y: Math.random() * state.viewH,
+          len: 35 + Math.random() * 80,
+          speed: 90 + Math.random() * 130,
+          alpha: 0.08 + Math.random() * 0.14
+        });
+      }
+    }
+
+    /* =========================================================================
+       7. PROCEDURAL LEVEL BUILDER (10 TERRITORIES)
+       ========================================================================= */
+    function buildLevel(index, preserveRations = false) {
+      const def = LEVELS[clamp(index, 0, LEVELS.length - 1)];
+      const prevRations = preserveRations ? state.player.rations : 1;
+      const rng = createRng(def.id * 137 + 19);
+
+      state.levelIndex = clamp(index, 0, LEVELS.length - 1);
+      state.level = def;
+      state.size = def.size;
+      state.objects = [];
+      state.hazards = [];
+      state.projectiles = [];
+      state.scorchTrails = [];
+      state.particles = [];
+      state.footprints = [];
+      state.goalProgress = 0;
+      state.exitUnlocked = def.goalType === 'monolith';
+      state.bloomActive = false;
+      state.bloomWave = 0;
+      state.damageFlash = 0;
+      state.moveTarget = null;
+      state.interactTarget = null;
+      dom.discoveryBanner.classList.add('hidden');
+
+      const S = def.size;
+
+      // 1. Build stepped Moebius desert grid
+      state.grid = [];
+      for (let y = 0; y < S; y++) {
+        const row = [];
+        for (let x = 0; x < S; x++) {
+          const wave = Math.sin((x + def.id) * 0.42) * Math.cos((y - def.id) * 0.38);
+          let elev = 0;
+          if (wave > 0.34) elev = 1;
+          if (wave > 0.72 && def.id >= 4) elev = 2;
+          if (x <= 3 && y >= S - 4) elev = 0;
+          if (x >= S - 4 && y <= 3) elev = 1;
+          row.push({
+            x,
+            y,
+            elev,
+            shaded: false,
+            pebble: rng() < 0.24 ? rng() : 0,
+            crack: rng() < 0.16 ? Math.floor(rng() * 3) + 1 : 0,
+            tuft: rng() < 0.12
+          });
+        }
+        state.grid.push(row);
+      }
+
+      // Smooth steep elevation jumps (> 1 step) so the player can traverse all terraces
+      for (let pass = 0; pass < 3; pass++) {
+        for (let y = 0; y < S; y++) {
+          for (let x = 0; x < S; x++) {
+            const cur = state.grid[y][x].elev;
+            const neighbors = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+            for (const [dx, dy] of neighbors) {
+              const nx = x + dx;
+              const ny = y + dy;
+              if (nx >= 0 && nx < S && ny >= 0 && ny < S) {
+                if (state.grid[ny][nx].elev - cur > 1) {
+                  state.grid[ny][nx].elev = cur + 1;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      const occupied = new Set();
+      const markOcc = (tx, ty) => occupied.add(`${tx},${ty}`);
+      const isFree = (tx, ty, minPlayerDist = 2.6) => {
+        if (tx < 1 || tx >= S - 1 || ty < 1 || ty >= S - 1) return false;
+        if (occupied.has(`${tx},${ty}`)) return false;
+        if (dist2D(tx + 0.5, ty + 0.5, 2.5, S - 2.5) < minPlayerDist) return false;
+        return true;
+      };
+
+      const pickFreeTile = (minPlayerDist = 3.0, minOtherDist = 2.1, tries = 90) => {
+        for (let t = 0; t < tries; t++) {
+          const tx = 1 + Math.floor(rng() * (S - 2));
+          const ty = 1 + Math.floor(rng() * (S - 2));
+          if (!isFree(tx, ty, minPlayerDist)) continue;
+          let tooClose = false;
+          for (const o of state.objects) {
+            if (dist2D(tx + 0.5, ty + 0.5, o.x, o.y) < minOtherDist) {
+              tooClose = true;
+              break;
+            }
+          }
+          if (!tooClose) {
+            markOcc(tx, ty);
+            return { x: tx + 0.5, y: ty + 0.5, tx, ty };
+          }
+        }
+        return null;
+      };
+
+      // Reserve player spawn area
+      const spawnX = 2.5;
+      const spawnY = S - 2.5;
+      markOcc(2, S - 3);
+      markOcc(2, S - 2);
+      markOcc(3, S - 3);
+
+      // 2. Exit Monolith (levels 1-9)
+      if (def.goalType !== 'triad') {
+        const mx = S - 2.5;
+        const my = 2.5;
+        markOcc(S - 3, 2);
+        markOcc(S - 2, 2);
+        state.objects.push({
+          kind: 'monolith',
+          x: mx,
+          y: my,
+          radius: 0.55,
+          solid: true,
+          interactable: true,
+          label: state.exitUnlocked ? 'Activar Monolito' : 'Monolito Sellado'
+        });
+      }
+
+      // 3. Primary Goal Objects (beacons, samples, relays, triad)
+      if (def.goalCount > 0) {
+        for (let i = 0; i < def.goalCount; i++) {
+          const pos = pickFreeTile(4.2, 3.2);
+          if (!pos) continue;
+          const kind = def.goalType === 'beacons' ? 'beacon'
+            : def.goalType === 'samples' ? 'sample'
+            : def.goalType === 'relays' ? 'relay'
+            : 'triad';
+          const label = kind === 'beacon' ? 'Sincronizar Baliza'
+            : kind === 'sample' ? 'Recolectar Eco Mineral'
+            : kind === 'relay' ? 'Alinear Repetidor'
+            : 'Despertar Obelisco de la Tríada';
+          state.objects.push({
+            kind,
+            x: pos.x,
+            y: pos.y,
+            radius: kind === 'sample' ? 0.35 : 0.48,
+            solid: kind !== 'sample',
+            interactable: true,
+            activated: false,
+            label
+          });
+        }
+      }
+
+      // 4. Shade Arches (energy recovery refuges)
+      for (let i = 0; i < def.arches; i++) {
+        const pos = pickFreeTile(3.0, 3.4);
+        if (!pos) continue;
+        state.objects.push({
+          kind: 'arch',
+          x: pos.x,
+          y: pos.y,
+          radius: 0.25,
+          solid: false,
+          interactable: false
+        });
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const gx = pos.tx + dx;
+            const gy = pos.ty + dy;
+            if (gx >= 0 && gx < S && gy >= 0 && gy < S) {
+              state.grid[gy][gx].shaded = true;
+            }
+          }
+        }
+      }
+
+      // 5. Blue Water Condensers
+      for (let i = 0; i < def.condensers; i++) {
+        const pos = pickFreeTile(3.2, 2.8);
+        if (!pos) continue;
+        state.objects.push({
+          kind: 'condenser',
+          x: pos.x,
+          y: pos.y,
+          radius: 0.42,
+          solid: true,
+          interactable: true,
+          charge: 1,
+          label: 'Beber del Condensador'
+        });
+      }
+
+      // 6. Green Shoots (collectible rations for [1])
+      for (let i = 0; i < def.shoots; i++) {
+        const pos = pickFreeTile(2.8, 2.2);
+        if (!pos) continue;
+        state.objects.push({
+          kind: 'shoot',
+          x: pos.x,
+          y: pos.y,
+          radius: 0.3,
+          solid: false,
+          interactable: true,
+          collected: false,
+          label: 'Recolectar Brote Verde'
+        });
+      }
+
+      // 7. Hostile Thorn-Shooting Flora
+      for (const tp of def.thornPlants) {
+        const pos = pickFreeTile(4.5, 2.8);
+        if (!pos) continue;
+        state.objects.push({
+          kind: 'thorn_plant',
+          x: pos.x,
+          y: pos.y,
+          radius: 0.44,
+          solid: true,
+          interactable: false,
+          mode: tp.mode,
+          cooldown: tp.cooldown,
+          timer: 1.0 + rng() * 1.4,
+          telegraph: 0,
+          aimX: 0,
+          aimY: 1,
+          burstLeft: 0,
+          burstDelay: 0
+        });
+      }
+
+      // 8. Decorative Pillars & Broken Ruins (provide cover against thorns and red zones)
+      for (let i = 0; i < def.pillars; i++) {
+        const pos = pickFreeTile(2.8, 1.9);
+        if (!pos) continue;
+        state.objects.push({
+          kind: 'pillar',
+          x: pos.x,
+          y: pos.y,
+          height: 1.3 + rng() * 1.4,
+          radius: 0.4,
+          solid: true,
+          interactable: false,
+          broken: rng() < 0.45
+        });
+      }
+
+      // 9. Aggressive Red Circular Zones (ground only, elev === 0, so raised blocks act as impassable high ground)
+      const groundHazardTiles = [];
+      for (let ty = 1; ty < S - 1; ty++) {
+        for (let tx = 1; tx < S - 1; tx++) {
+          if (occupied.has(`${tx},${ty}`)) continue;
+          if (state.grid[ty][tx].elev !== 0) continue;
+          groundHazardTiles.push({ tx, ty, x: tx + 0.5, y: ty + 0.5 });
+        }
+      }
+
+      const pickGroundHazardTile = (radius) => {
+        const tiers = [
+          { obj: 2.4, player: 3.6, hazard: 3.0 },
+          { obj: 1.7, player: 2.8, hazard: 2.4 },
+          { obj: 0, player: 2.2, hazard: 0 }
+        ];
+        for (const tier of tiers) {
+          let best = null;
+          let bestScore = -Infinity;
+          for (const c of groundHazardTiles) {
+            if (occupied.has(`${c.tx},${c.ty}`)) continue;
+            if (!canHazardStandAt(c.x, c.y, 0, radius)) continue;
+            const dPlayer = dist2D(c.x, c.y, 2.5, S - 2.5);
+            if (dPlayer < tier.player) continue;
+            let minObj = Infinity;
+            for (const o of state.objects) {
+              const d = dist2D(c.x, c.y, o.x, o.y);
+              if (d < minObj) minObj = d;
+            }
+            if (minObj < tier.obj) continue;
+            let minHaz = Infinity;
+            for (const existing of state.hazards) {
+              const d = dist2D(c.x, c.y, existing.x, existing.y);
+              if (d < minHaz) minHaz = d;
+            }
+            if (minHaz < tier.hazard) continue;
+            const score = Math.min(minObj, 4.5) * 2.0 + Math.min(dPlayer, 7.5) * 1.2 + Math.min(minHaz, 6.5) * 2.0 + rng() * 0.8;
+            if (score > bestScore) {
+              bestScore = score;
+              best = c;
+            }
+          }
+          if (best) {
+            occupied.add(`${best.tx},${best.ty}`);
+            return { x: best.x, y: best.y, tx: best.tx, ty: best.ty };
+          }
+        }
+        return null;
+      };
+
+      for (const hz of def.hazards) {
+        const pos = pickGroundHazardTile(hz.radius);
+        if (!pos) continue;
+        state.hazards.push({
+          type: hz.type,
+          x: pos.x,
+          y: pos.y,
+          homeX: pos.x,
+          homeY: pos.y,
+          speed: hz.speed,
+          radius: hz.radius,
+          state: 'patrol', // 'patrol' | 'chase' | 'windup' | 'dash' | 'recover'
+          timer: 1.2 + rng() * 1.2,
+          pulsePhase: rng() * Math.PI * 2,
+          dashDirX: 0,
+          dashDirY: 1,
+          dashTargetX: pos.x,
+          dashTargetY: pos.y,
+          scorchTimer: 0
+        });
+      }
+
+      // 10. Reset Player
+      const pl = state.player;
+      pl.x = spawnX;
+      pl.y = spawnY;
+      pl.vx = 0;
+      pl.vy = 0;
+      pl.speed = 0;
+      pl.facingX = 0.7;
+      pl.facingY = -0.7;
+      pl.walkPhase = 0;
+      pl.stepAccum = 0;
+      pl.sprinting = false;
+      pl.inShade = false;
+      pl.health = 100;
+      pl.energy = 100;
+      pl.rations = Math.max(1, prevRations);
+      pl.interactAnim = 0;
+      pl.invulnTimer = 0.6;
+      pl.hitFlash = 0;
+
+      initScarf();
+
+      // Snap camera immediately to spawn
+      const camPos = worldToScreen(pl.x, pl.y, getElevationAt(pl.x, pl.y), false);
+      state.camera.x = camPos.x;
+      state.camera.y = camPos.y;
+
+      addJournalEntry(`lvl_${def.id}`, `TERRITORIO ${String(def.id).padStart(2, '0')}`, def.loreTitle, def.loreText);
+      updateHud();
+      showToast(`${String(def.id).padStart(2, '0')} · ${def.name} — ${def.intro}`, 3.8);
+    }
+
+    /* =========================================================================
+       8. UI, HUD, MENU & NON-BLOCKING TRANSITIONS
+       ========================================================================= */
+    function updateHud() {
+      const def = state.level;
+      const pl = state.player;
+      dom.levelNumber.textContent = `NIVEL ${String(def.id).padStart(2, '0')} / 10`;
+      dom.levelName.textContent = def.name;
+
+      if (def.goalCount > 0 && !state.exitUnlocked) {
+        dom.objective.textContent = `${def.objective} (${state.goalProgress}/${def.goalCount})`;
+      } else if (def.goalType === 'triad' && state.bloomActive) {
+        dom.objective.textContent = 'La Tríada está despierta. El desierto florece.';
+      } else if (def.goalCount > 0 && state.exitUnlocked && def.goalType !== 'triad') {
+        dom.objective.textContent = 'Monolito desbloqueado. Dirígete al norte para cruzar.';
+      } else {
+        dom.objective.textContent = def.objective;
+      }
+
+      const hp = Math.ceil(clamp(pl.health, 0, 100));
+      const en = Math.ceil(clamp(pl.energy, 0, 100));
+      dom.healthValue.textContent = hp;
+      dom.healthBar.style.width = `${hp}%`;
+      dom.healthBar.style.background = hp < 30 ? PALETTE.red : PALETTE.ink;
+
+      dom.energyValue.textContent = en;
+      dom.energyBar.style.width = `${en}%`;
+      dom.energyMeter.classList.toggle('critical', en < 25);
+      dom.shadeIndicator.classList.toggle('hidden', !pl.inShade);
+
+      // Vignette feedback
+      dom.vignette.classList.toggle('low-energy', state.mode === 'playing' && en < 28);
+      dom.vignette.classList.toggle('damage-flash', state.damageFlash > 0);
+
+      // Inventory chips
+      dom.inventory.innerHTML = '';
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'inv-chip';
+      chip.innerHTML = `<i class="inv-dot" style="background:${PALETTE.green}"></i>BROTES ×${pl.rations} <kbd>1</kbd>`;
+      chip.title = 'Consumir brote verde (+42 Energía, +12 Integridad)';
+      chip.addEventListener('click', consumeRation);
+      dom.inventory.appendChild(chip);
+
+      if (def.goalCount > 0) {
+        const prog = document.createElement('span');
+        prog.className = 'inv-chip';
+        prog.style.cursor = 'default';
+        const dotColor = state.exitUnlocked ? PALETTE.green : PALETTE.blue;
+        prog.innerHTML = `<i class="inv-dot" style="background:${dotColor}"></i>SEÑAL ${state.goalProgress}/${def.goalCount}`;
+        dom.inventory.appendChild(prog);
+      }
+
+      // Interaction prompt
+      if (state.mode === 'playing' && !state.transition.active && state.interactTarget) {
+        dom.promptText.textContent = state.interactTarget.label;
+        dom.prompt.classList.remove('hidden');
+      } else {
+        dom.prompt.classList.add('hidden');
+      }
+    }
+
+    function renderLevelGrid() {
+      dom.levelGrid.innerHTML = '';
+      LEVELS.forEach((lvl, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const unlocked = lvl.id <= saveData.unlocked;
+        const completed = saveData.completed.includes(lvl.id);
+        btn.className = `level-card${completed ? ' completed' : ''}`;
+        btn.disabled = !unlocked;
+        btn.innerHTML = `<span class="num">${String(lvl.id).padStart(2, '0')}${completed ? ' ✓' : ''}</span><span class="name">${lvl.name}</span>`;
+        btn.addEventListener('click', () => {
+          sound.unlock();
+          startGameAt(idx);
+        });
+        dom.levelGrid.appendChild(btn);
+      });
+      dom.continueBtn.textContent = saveData.unlocked > 1 ? `CONTINUAR (NIVEL ${String(saveData.unlocked).padStart(2, '0')})` : 'INICIAR EXPEDICIÓN';
+    }
+
+    function renderJournal() {
+      const def = state.level;
+      dom.journalLevel.textContent = `${String(def.id).padStart(2, '0')} · ${def.name}`;
+      dom.journalObjective.textContent = def.objective;
+      dom.journalProgress.textContent = `Territorios completados: ${saveData.completed.length} / 10 · Registros reunidos: ${saveData.journal.length}`;
+      dom.journalEntries.innerHTML = '';
+      for (const entry of saveData.journal) {
+        const card = document.createElement('article');
+        card.className = 'journal-entry';
+        card.innerHTML = `<span class="eyebrow">${entry.tag}</span><h4>${entry.title}</h4><p>${entry.text}</p>`;
+        dom.journalEntries.appendChild(card);
+      }
+    }
+
+    function startGameAt(idx) {
+      dom.menu.classList.add('hidden');
+      dom.journal.classList.add('hidden');
+      dom.hud.classList.remove('hidden');
+      if (isTouchDevice) dom.touchControls.classList.remove('hidden');
+      resetActionSticks();
+      state.mode = 'playing';
+      state.transition.active = false;
+      buildLevel(idx, false);
+    }
+
+    function openMenu() {
+      state.mode = 'menu';
+      state.keys = {};
+      resetActionSticks();
+      state.moveTarget = null;
+      state.transition.active = false;
+      dom.hud.classList.add('hidden');
+      dom.journal.classList.add('hidden');
+      dom.touchControls.classList.add('hidden');
+      dom.discoveryBanner.classList.add('hidden');
+      dom.vignette.classList.remove('low-energy', 'damage-flash');
+      renderLevelGrid();
+      dom.menu.classList.remove('hidden');
+    }
+
+    function openJournal() {
+      if (state.mode !== 'playing') return;
+      state.mode = 'journal';
+      state.keys = {};
+      resetActionSticks();
+      renderJournal();
+      dom.journal.classList.remove('hidden');
+    }
+
+    function closeJournal() {
+      if (state.mode !== 'journal') return;
+      state.mode = 'playing';
+      dom.journal.classList.add('hidden');
+    }
+
+    function startTransition(type, targetIndex, originX, originY) {
+      if (state.transition.active) return;
+      const tr = state.transition;
+      tr.active = true;
+      tr.phase = 'out';
+      tr.timer = 0;
+      tr.type = type;
+      tr.targetLevelIndex = targetIndex;
+      tr.originX = originX;
+      tr.originY = originY;
+      state.moveTarget = null;
+
+      if (type === 'respawn') {
+        const def = LEVELS[targetIndex];
+        tr.eyebrow = 'SEÑAL INTERRUMPIDA · REBOBINANDO';
+        tr.title = def.name.toUpperCase();
+        tr.subtitle = 'La arena devuelve tus pasos al punto de partida.';
+        sound.playTransitionSweep(true);
+      } else {
+        const nextDef = LEVELS[targetIndex];
+        tr.eyebrow = `TERRITORIO ${String(nextDef.id).padStart(2, '0')} / 10`;
+        tr.title = nextDef.name.toUpperCase();
+        tr.subtitle = nextDef.intro;
+        sound.playTransitionSweep(false);
+      }
+      dom.prompt.classList.add('hidden');
+    }
+
+    /* =========================================================================
+       9. PLAYER ACTIONS & COMBAT FEEDBACK
+       ========================================================================= */
+    function consumeRation() {
+      if (state.mode !== 'playing' || state.transition.active) return;
+      const pl = state.player;
+      if (pl.rations <= 0) {
+        showToast('No te quedan brotes verdes.', 1.8);
+        return;
+      }
+      pl.rations -= 1;
+      pl.energy = clamp(pl.energy + 44, 0, 100);
+      pl.health = clamp(pl.health + 14, 0, 100);
+      sound.playPickup();
+      spawnBurst(pl.x, pl.y, PALETTE.greenBright, 12);
+      showToast('Brote consumido (+44 Energía · +14 Integridad)', 2.0);
+      updateHud();
+    }
+
+    function damagePlayer(amount, pushX = 0, pushY = 0) {
+      const pl = state.player;
+      if (pl.invulnTimer > 0 || state.transition.active || state.bloomActive) return;
+
+      pl.health = clamp(pl.health - amount, 0, 100);
+      pl.invulnTimer = 0.85;
+      pl.hitFlash = 0.25;
+      state.damageFlash = 0.35;
+      state.shake = Math.max(state.shake, 9);
+      sound.playDamage();
+      spawnBurst(pl.x, pl.y, PALETTE.redBright, 14);
+
+      // Knockback while respecting walkable tiles
+      const nx = pl.x + pushX * 0.6;
+      const ny = pl.y + pushY * 0.6;
+      if (canStandAt(nx, ny, pl.x, pl.y)) {
+        pl.x = nx;
+        pl.y = ny;
+      }
+
+      if (pl.health <= 0) {
+        const scr = worldToScreen(pl.x, pl.y, getElevationAt(pl.x, pl.y));
+        startTransition('respawn', state.levelIndex, scr.x, scr.y);
+      }
+      updateHud();
+    }
+
+    function interact() {
+      if (state.mode !== 'playing' || state.transition.active) return;
+      const target = state.interactTarget;
+      if (!target) return;
+
+      const pl = state.player;
+      pl.interactAnim = 0.35;
+      const def = state.level;
+
+      if (target.kind === 'condenser') {
+        if (target.charge < 0.25) {
+          showToast('Condensador agotado. Recargando humedad...', 1.8);
+          return;
+        }
+        pl.energy = clamp(pl.energy + 52 * target.charge, 0, 100);
+        pl.health = clamp(pl.health + 8 * target.charge, 0, 100);
+        target.charge = 0;
+        sound.playDrink();
+        spawnBurst(target.x, target.y, PALETTE.blueBright, 14);
+        showToast('Agua condensada recuperada.', 1.9);
+      } else if (target.kind === 'shoot') {
+        target.collected = true;
+        target.interactable = false;
+        pl.rations += 1;
+        sound.playPickup();
+        spawnBurst(target.x, target.y, PALETTE.greenBright, 12);
+        showToast('Brote verde guardado. Pulsa [1] para consumir.', 2.2);
+      } else if (target.kind === 'beacon' || target.kind === 'sample' || target.kind === 'relay' || target.kind === 'triad') {
+        if (target.activated) return;
+        target.activated = true;
+        target.interactable = false;
+        state.goalProgress += 1;
+        sound.playChime();
+        spawnBurst(target.x, target.y, target.kind === 'triad' ? PALETTE.greenBright : PALETTE.blueBright, 18);
+
+        if (state.goalProgress >= def.goalCount) {
+          state.exitUnlocked = true;
+          if (def.goalType === 'triad') {
+            completeLevel(target.x, target.y);
+          } else {
+            const mono = state.objects.find(o => o.kind === 'monolith');
+            if (mono) mono.label = 'Activar Monolito';
+            showToast('¡Señal completa! El Monolito del Norte está activo.', 3.2);
+          }
+        } else {
+          showToast(`Señal sincronizada (${state.goalProgress}/${def.goalCount}).`, 2.2);
+        }
+      } else if (target.kind === 'monolith') {
+        if (!state.exitUnlocked) {
+          showToast(`El monolito espera ${def.goalCount - state.goalProgress} señal(es) más.`, 2.4);
+          return;
+        }
+        completeLevel(target.x, target.y);
+      }
+
+      updateHud();
+    }
+
+    function completeLevel(originWorldX, originWorldY) {
+      const def = state.level;
+      if (!saveData.completed.includes(def.id)) {
+        saveData.completed.push(def.id);
+      }
+      if (def.id < 10 && saveData.unlocked < def.id + 1) {
+        saveData.unlocked = def.id + 1;
+      }
+      persistSave();
+
+      if (def.id === 10) {
+        // Non-blocking Level 10 Bloom Finale
+        state.bloomActive = true;
+        state.bloomWave = 0;
+        state.hazards = [];
+        state.projectiles = [];
+        state.objects.forEach(o => {
+          if (o.kind === 'thorn_plant') o.peaceful = true;
+        });
+        sound.playChime();
+        setTimeout(() => sound.playTransitionSweep(false), 260);
+        spawnBurst(originWorldX, originWorldY, PALETTE.greenBright, 36);
+        dom.discoveryText.textContent = def.loreText;
+        dom.discoveryBanner.classList.remove('hidden');
+        updateHud();
+        return;
+      }
+
+      const scr = worldToScreen(originWorldX, originWorldY, getElevationAt(originWorldX, originWorldY));
+      startTransition('level', state.levelIndex + 1, scr.x, scr.y);
+    }
+
+    /* =========================================================================
+       10. UPDATE LOOP (PHYSICS, SURVIVAL, HAZARDS & PROJECTILES)
+       ========================================================================= */
+    function updateTransition(dt) {
+      const tr = state.transition;
+      if (!tr.active) return;
+
+      tr.timer += dt;
+      if (tr.phase === 'out') {
+        if (tr.timer >= tr.outDuration) {
+          const keepRations = tr.type === 'level';
+          buildLevel(tr.targetLevelIndex, keepRations);
+          const pl = state.player;
+          const scr = worldToScreen(pl.x, pl.y, getElevationAt(pl.x, pl.y));
+          tr.originX = scr.x;
+          tr.originY = scr.y;
+          tr.phase = 'in';
+          tr.timer = 0;
+        }
+      } else {
+        if (tr.timer >= tr.inDuration) {
+          tr.active = false;
+        }
+      }
+    }
+
+    function update(dt) {
+      state.time += dt;
+
+      if (state.toastTimer > 0) {
+        state.toastTimer -= dt;
+        if (state.toastTimer <= 0) dom.toast.classList.add('hidden');
+      }
+
+      if (state.damageFlash > 0) {
+        state.damageFlash = Math.max(0, state.damageFlash - dt);
+      }
+
+      if (state.shake > 0) {
+        state.shake = Math.max(0, state.shake - dt * 28);
+      }
+
+      // Wind streaks always drift across the horizon
+      for (const w of state.windStreaks) {
+        w.x += w.speed * dt;
+        w.y += w.speed * 0.22 * dt;
+        if (w.x > state.viewW + 100 || w.y > state.viewH + 60) {
+          w.x = -100 - Math.random() * 120;
+          w.y = Math.random() * state.viewH;
+        }
+      }
+
+      if (state.mode !== 'playing') {
+        // Gentle idle camera drift on menu
+        if (state.mode === 'menu') {
+          const center = worldToScreen(state.size * 0.5, state.size * 0.5, 0, false);
+          state.camera.x = center.x + Math.sin(state.time * 0.22) * 70;
+          state.camera.y = center.y + Math.cos(state.time * 0.18) * 35;
+        }
+        return;
+      }
+
+      if (state.transition.active) {
+        updateTransition(dt);
+        return;
+      }
+
+      if (state.bloomActive) {
+        state.bloomWave += dt * 4.5;
+      }
+
+      const pl = state.player;
+      if (pl.invulnTimer > 0) pl.invulnTimer = Math.max(0, pl.invulnTimer - dt);
+      if (pl.hitFlash > 0) pl.hitFlash = Math.max(0, pl.hitFlash - dt);
+      if (pl.interactAnim > 0) pl.interactAnim = Math.max(0, pl.interactAnim - dt);
+
+      // 1. Player Input Vector (Screen-aligned to Isometric World)
+      let ix = 0;
+      let iy = 0;
+      if (state.keys['KeyW'] || state.keys['ArrowUp']) iy -= 1;
+      if (state.keys['KeyS'] || state.keys['ArrowDown']) iy += 1;
+      if (state.keys['KeyA'] || state.keys['ArrowLeft']) ix -= 1;
+      if (state.keys['KeyD'] || state.keys['ArrowRight']) ix += 1;
+
+      if (state.joy.active && (Math.abs(state.joy.dx) > 0.08 || Math.abs(state.joy.dy) > 0.08)) {
+        ix = state.joy.dx;
+        iy = state.joy.dy;
+      }
+
+      let wxDir = 0;
+      let wyDir = 0;
+
+      if (ix !== 0 || iy !== 0) {
+        state.moveTarget = null;
+        // Convert screen direction (ix, iy) into isometric grid direction
+        wxDir = ix + iy * 1.6;
+        wyDir = iy * 1.6 - ix;
+      } else if (state.moveTarget) {
+        const dx = state.moveTarget.x - pl.x;
+        const dy = state.moveTarget.y - pl.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 0.2) {
+          state.moveTarget = null;
+        } else {
+          wxDir = dx / d;
+          wyDir = dy / d;
+        }
+      }
+
+      const len = Math.hypot(wxDir, wyDir);
+      const isMoving = len > 0.01;
+      const wantsSprint = !!(state.keys['ShiftLeft'] || state.keys['ShiftRight'] || state.touchSprinting);
+      pl.sprinting = isMoving && wantsSprint && pl.energy > 6;
+
+      // Speed drops when exhausted
+      const exhaustedFactor = pl.energy < 15 ? 0.62 : 1.0;
+      const moveSpeed = (pl.sprinting ? 4.8 : 2.95) * exhaustedFactor;
+
+      if (isMoving) {
+        const nxDir = wxDir / len;
+        const nyDir = wyDir / len;
+        pl.facingX += (nxDir - pl.facingX) * Math.min(1, dt * 12);
+        pl.facingY += (nyDir - pl.facingY) * Math.min(1, dt * 12);
+        pl.vx = nxDir * moveSpeed;
+        pl.vy = nyDir * moveSpeed;
+
+        const nextX = pl.x + pl.vx * dt;
+        const nextY = pl.y + pl.vy * dt;
+        if (canStandAt(nextX, pl.y, pl.x, pl.y)) pl.x = nextX;
+        if (canStandAt(pl.x, nextY, pl.x, pl.y)) pl.y = nextY;
+
+        pl.speed = moveSpeed;
+        pl.walkPhase += dt * (pl.sprinting ? 14 : 9.5);
+        pl.stepAccum += dt * moveSpeed;
+        if (pl.stepAccum > 0.72) {
+          pl.stepAccum = 0;
+          sound.playStep(pl.sprinting);
+          state.footprints.push({
+            x: pl.x + (Math.random() - 0.5) * 0.14,
+            y: pl.y + (Math.random() - 0.5) * 0.14,
+            elev: getElevationAt(pl.x, pl.y),
+            alpha: 0.45
+          });
+          if (state.footprints.length > 42) state.footprints.shift();
+        }
+      } else {
+        pl.vx *= 0.8;
+        pl.vy *= 0.8;
+        pl.speed = 0;
+      }
+
+      // 2. Survival: Shade check & Rapid Energy Drain
+      const tx = clamp(Math.floor(pl.x), 0, state.size - 1);
+      const ty = clamp(Math.floor(pl.y), 0, state.size - 1);
+      pl.inShade = !!(state.grid[ty] && state.grid[ty][tx] && state.grid[ty][tx].shaded);
+
+      if (!state.bloomActive) {
+        if (pl.inShade) {
+          const regen = isMoving ? 6.5 : 15.0;
+          pl.energy = clamp(pl.energy + regen * dt, 0, 100);
+        } else {
+          let drain = state.level.ambientDrain;
+          if (isMoving) drain += pl.sprinting ? 11.5 : 3.4;
+          pl.energy = clamp(pl.energy - drain * dt, 0, 100);
+        }
+
+        if (pl.energy <= 0) {
+          pl.health = clamp(pl.health - 9.5 * dt, 0, 100);
+          if (pl.health <= 0) {
+            const scr = worldToScreen(pl.x, pl.y, getElevationAt(pl.x, pl.y));
+            startTransition('respawn', state.levelIndex, scr.x, scr.y);
+            return;
+          }
+        }
+
+        if (pl.energy < 25) {
+          state.heartbeatTimer -= dt;
+          if (state.heartbeatTimer <= 0) {
+            state.heartbeatTimer = 1.15;
+            sound.playHeartbeat();
+          }
+        }
+      }
+
+      // 3. Scarf Physics Simulation (6 nodes in isometric space)
+      const pElev = getElevationAt(pl.x, pl.y);
+      const pIso = worldToScreen(pl.x, pl.y, pElev, false);
+      const anchorX = pIso.x;
+      const anchorY = pIso.y - 26 + Math.sin(pl.walkPhase * 2) * (isMoving ? 1.5 : 0.4);
+      if (pl.scarf.length === 0) initScarf();
+      pl.scarf[0].x = anchorX;
+      pl.scarf[0].y = anchorY;
+      const windX = 18 + Math.sin(state.time * 2.7) * 8;
+      const windY = 4 + Math.cos(state.time * 2.1) * 4;
+      for (let i = 1; i < pl.scarf.length; i++) {
+        const prev = pl.scarf[i - 1];
+        const cur = pl.scarf[i];
+        cur.x += windX * dt * (0.6 + i * 0.14);
+        cur.y += (windY + 6) * dt;
+        const dx = cur.x - prev.x;
+        const dy = cur.y - prev.y;
+        const d = Math.hypot(dx, dy) || 0.001;
+        const segLen = 5.4;
+        if (d > segLen) {
+          cur.x = prev.x + (dx / d) * segLen;
+          cur.y = prev.y + (dy / d) * segLen;
+        }
+      }
+
+      // 4. Nearest Interactable & Objects Update (Condensers recharge + Thorn Flora AI)
+      let closest = null;
+      let closestDist = 1.55;
+      for (const obj of state.objects) {
+        if (obj.kind === 'condenser' && obj.charge < 1) {
+          obj.charge = Math.min(1, obj.charge + dt * 0.045);
+        }
+
+        if (obj.interactable) {
+          const d = dist2D(pl.x, pl.y, obj.x, obj.y);
+          if (d < closestDist) {
+            closestDist = d;
+            closest = obj;
+          }
+        }
+
+        // Hostile Thorn-Shooting Flora AI
+        if (obj.kind === 'thorn_plant' && !obj.peaceful && !state.bloomActive) {
+          const dx = pl.x - obj.x;
+          const dy = pl.y - obj.y;
+          const d = Math.hypot(dx, dy) || 0.001;
+
+          if (d < 8.5) {
+            if (!state.discoveredHazards.thorn) {
+              state.discoveredHazards.thorn = true;
+              addJournalEntry(
+                'hazard_thorn',
+                'OBSERVACIÓN DE CAMPO',
+                'Flora espinosa balística',
+                'Suculentas acanaladas con brotes carmesí. Sus yemas se hinchan brevemente antes de disparar espinas: usa los pilares y las terrazas como escudo.'
+              );
+            }
+
+            if (obj.burstLeft > 0) {
+              obj.burstDelay -= dt;
+              if (obj.burstDelay <= 0) {
+                fireThorn(obj, dx / d, dy / d);
+                obj.burstLeft -= 1;
+                obj.burstDelay = 0.22;
+              }
+            } else if (obj.telegraph > 0) {
+              obj.telegraph -= dt;
+              obj.aimX = dx / d;
+              obj.aimY = dy / d;
+              if (obj.telegraph <= 0) {
+                if (obj.mode === 'fan') {
+                  const baseAng = Math.atan2(obj.aimY, obj.aimX);
+                  [-0.28, 0, 0.28].forEach(off => {
+                    fireThorn(obj, Math.cos(baseAng + off), Math.sin(baseAng + off));
+                  });
+                } else if (obj.mode === 'burst') {
+                  fireThorn(obj, obj.aimX, obj.aimY);
+                  obj.burstLeft = 2;
+                  obj.burstDelay = 0.22;
+                } else {
+                  fireThorn(obj, obj.aimX, obj.aimY);
+                }
+                obj.timer = obj.cooldown;
+              }
+            } else {
+              obj.timer -= dt;
+              if (obj.timer <= 0) {
+                obj.telegraph = 0.58;
+                obj.aimX = dx / d;
+                obj.aimY = dy / d;
+              }
+            }
+          } else {
+            obj.telegraph = 0;
+          }
+        }
+      }
+      state.interactTarget = closest;
+
+      // 5. Aggressive Red Circular Zones AI (Blocked by raised terraces & pillars)
+      if (!state.bloomActive) {
+        for (const h of state.hazards) {
+          h.pulsePhase += dt * 4.2;
+          const dx = pl.x - h.x;
+          const dy = pl.y - h.y;
+          const dist = Math.hypot(dx, dy) || 0.001;
+          const senseRange = pl.sprinting ? 8.2 : 6.4;
+
+          if (dist < senseRange && !state.discoveredHazards.red) {
+            state.discoveredHazards.red = true;
+            addJournalEntry(
+              'hazard_red',
+              'OBSERVACIÓN DE CAMPO',
+              'Anomalías carmesí móviles',
+              'Círculos de calor vivo que acechan o embisten de forma súbita. No pueden subir a los bloques elevados ni atravesar pilares: usa la altura a tu favor.'
+            );
+          }
+
+          if (h.state === 'patrol') {
+            h.timer -= dt;
+            if (dist < senseRange) {
+              h.state = (h.type === 'dasher') ? 'windup' : 'chase';
+              if (h.state === 'windup') {
+                h.timer = 0.48;
+                h.dashDirX = dx / dist;
+                h.dashDirY = dy / dist;
+                const dashEnd = computeHazardDashTarget(h, h.dashDirX, h.dashDirY, 4.4);
+                h.dashTargetX = dashEnd.x;
+                h.dashTargetY = dashEnd.y;
+                sound.playDashWarning();
+              } else {
+                h.timer = 1.6;
+              }
+            } else {
+              const ang = h.pulsePhase * 0.25;
+              const txH = h.homeX + Math.cos(ang) * 1.4;
+              const tyH = h.homeY + Math.sin(ang) * 1.4;
+              moveHazard(h, (txH - h.x) * dt * 0.8, (tyH - h.y) * dt * 0.8);
+            }
+          } else if (h.state === 'chase') {
+            h.timer -= dt;
+            const spd = h.speed * (dist < 2.8 ? 1.15 : 1.0);
+            moveHazard(h, (dx / dist) * spd * dt, (dy / dist) * spd * dt);
+            h.scorchTimer -= dt;
+            if (h.scorchTimer <= 0) {
+              h.scorchTimer = 0.2;
+              state.scorchTrails.push({ x: h.x, y: h.y, r: h.radius * 0.55, alpha: 0.42 });
+            }
+            if (h.type === 'hybrid' && h.timer <= 0 && dist < 5.6) {
+              h.state = 'windup';
+              h.timer = 0.46;
+              h.dashDirX = dx / dist;
+              h.dashDirY = dy / dist;
+              const dashEnd = computeHazardDashTarget(h, h.dashDirX, h.dashDirY, 4.8);
+              h.dashTargetX = dashEnd.x;
+              h.dashTargetY = dashEnd.y;
+              sound.playDashWarning();
+            } else if (dist > senseRange + 2.4) {
+              h.state = 'patrol';
+            }
+          } else if (h.state === 'windup') {
+            h.timer -= dt;
+            if (h.timer <= 0) {
+              h.state = 'dash';
+              h.timer = 0.42;
+            }
+          } else if (h.state === 'dash') {
+            h.timer -= dt;
+            const dashSpeed = h.speed * 4.7;
+            const curElev = getElevationAt(h.x, h.y);
+            const nx = clamp(h.x + h.dashDirX * dashSpeed * dt, 0.85, state.size - 0.85);
+            const ny = clamp(h.y + h.dashDirY * dashSpeed * dt, 0.85, state.size - 0.85);
+            if (canHazardStandAt(nx, ny, curElev, h.radius)) {
+              h.x = nx;
+              h.y = ny;
+              h.scorchTimer -= dt;
+              if (h.scorchTimer <= 0) {
+                h.scorchTimer = 0.06;
+                state.scorchTrails.push({ x: h.x, y: h.y, r: h.radius * 0.72, alpha: 0.55 });
+              }
+              if (h.timer <= 0) {
+                h.state = 'recover';
+                h.timer = 0.95;
+              }
+            } else {
+              // Blocked by a raised block wall or solid obstacle
+              spawnBurst(h.x, h.y, PALETTE.red, 6);
+              h.state = 'recover';
+              h.timer = 0.85;
+            }
+          } else if (h.state === 'recover') {
+            h.timer -= dt;
+            if (h.timer <= 0) {
+              h.state = (dist < senseRange && h.type !== 'dasher') ? 'chase' : 'patrol';
+              h.timer = 1.4;
+            }
+          }
+
+          // Contact Damage Check (only when on the same elevation level)
+          const elevDiff = Math.abs(getElevationAt(pl.x, pl.y) - getElevationAt(h.x, h.y));
+          if (dist < h.radius + 0.25 && elevDiff < 0.5) {
+            const dmg = h.state === 'dash' ? 24 : 16;
+            damagePlayer(dmg, dx / dist, dy / dist);
+          }
+        }
+      }
+
+      // 6. Thorn Projectiles Update
+      for (let i = state.projectiles.length - 1; i >= 0; i--) {
+        const pr = state.projectiles[i];
+        pr.x += pr.vx * dt;
+        pr.y += pr.vy * dt;
+        pr.life -= dt;
+
+        let remove = pr.life <= 0 || pr.x < 0 || pr.x > state.size || pr.y < 0 || pr.y > state.size;
+
+        // Shatter against higher terrain blocks
+        if (!remove && getElevationAt(pr.x, pr.y) > pr.elev + 0.5) {
+          spawnBurst(pr.x, pr.y, PALETTE.green, 5);
+          remove = true;
+        }
+
+        // Shatter against solid pillars/monoliths
+        if (!remove) {
+          for (const obj of state.objects) {
+            if (!obj.solid || obj === pr.source) continue;
+            if (dist2D(pr.x, pr.y, obj.x, obj.y) < obj.radius + 0.14) {
+              spawnBurst(pr.x, pr.y, PALETTE.green, 5);
+              remove = true;
+              break;
+            }
+          }
+        }
+
+        // Hit player
+        if (!remove && dist2D(pr.x, pr.y, pl.x, pl.y) < 0.42) {
+          const sp = Math.hypot(pr.vx, pr.vy) || 1;
+          damagePlayer(14, pr.vx / sp, pr.vy / sp);
+          remove = true;
+        }
+
+        if (remove) state.projectiles.splice(i, 1);
+      }
+
+      // 7. Scorch Trails, Footprints & Particles Fade
+      for (let i = state.scorchTrails.length - 1; i >= 0; i--) {
+        state.scorchTrails[i].alpha -= dt * 0.28;
+        if (state.scorchTrails[i].alpha <= 0) state.scorchTrails.splice(i, 1);
+      }
+
+      for (let i = state.footprints.length - 1; i >= 0; i--) {
+        state.footprints[i].alpha -= dt * 0.08;
+        if (state.footprints[i].alpha <= 0) state.footprints.splice(i, 1);
+      }
+
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.z = Math.max(0, pt.z + pt.vz * dt);
+        pt.vz -= 5.2 * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) state.particles.splice(i, 1);
+      }
+
+      // 8. Smooth Camera Follow with Subtle Lookahead
+      const lookX = pl.facingX * (isMoving ? 0.65 : 0.2);
+      const lookY = pl.facingY * (isMoving ? 0.65 : 0.2);
+      const targetCam = worldToScreen(pl.x + lookX, pl.y + lookY, pElev, false);
+      state.camera.x += (targetCam.x - state.camera.x) * Math.min(1, dt * 6.5);
+      state.camera.y += (targetCam.y - state.camera.y) * Math.min(1, dt * 6.5);
+
+      updateHud();
+    }
+
+    function fireThorn(plant, dirX, dirY) {
+      const speed = 5.4;
+      sound.playThornFire();
+      state.projectiles.push({
+        x: plant.x + dirX * 0.35,
+        y: plant.y + dirY * 0.35,
+        vx: dirX * speed,
+        vy: dirY * speed,
+        elev: getElevationAt(plant.x, plant.y),
+        source: plant,
+        life: 2.3
+      });
+    }
+
+    /* =========================================================================
+       11. ISOMETRIC MOEBIUS RENDERING ENGINE
+       ========================================================================= */
+    function drawTile(tx, ty, elev, shaded, tileData, isOuter) {
+      const center = worldToScreen(tx + 0.5, ty + 0.5, elev);
+      if (center.x < -TILE_W * 1.5 || center.x > state.viewW + TILE_W * 1.5 ||
+          center.y < -TILE_H * 4 || center.y > state.viewH + TILE_H * 4) {
+        return;
+      }
+
+      const hw = TILE_W * 0.5;
+      const hh = TILE_H * 0.5;
+      const cx = center.x;
+      const cy = center.y;
+
+      // Extruded cliff sides for raised blocks (drawn beneath top face)
+      const depth = (elev + 1) * ELEV_H;
+      if (elev > 0 || !isOuter) {
+        // Left cliff face
+        ctx.beginPath();
+        ctx.moveTo(cx - hw, cy);
+        ctx.lineTo(cx, cy + hh);
+        ctx.lineTo(cx, cy + hh + depth);
+        ctx.lineTo(cx - hw, cy + depth);
+        ctx.closePath();
+        ctx.fillStyle = isOuter ? '#d2ccbc' : PALETTE.cliffLeft;
+        ctx.fill();
+        if (!isOuter) {
+          ctx.strokeStyle = 'rgba(23,23,23,0.45)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          // Moebius vertical ink hatching on elevated cliffs
+          if (elev > 0) {
+            ctx.beginPath();
+            for (let s = 0.25; s <= 0.75; s += 0.25) {
+              const hx = cx - hw + hw * s;
+              const hy = cy + hh * s;
+              ctx.moveTo(hx, hy + 2);
+              ctx.lineTo(hx, hy + depth - 3);
+            }
+            ctx.strokeStyle = 'rgba(23,23,23,0.22)';
+            ctx.stroke();
+          }
+        }
+
+        // Right cliff face
+        ctx.beginPath();
+        ctx.moveTo(cx + hw, cy);
+        ctx.lineTo(cx, cy + hh);
+        ctx.lineTo(cx, cy + hh + depth);
+        ctx.lineTo(cx + hw, cy + depth);
+        ctx.closePath();
+        ctx.fillStyle = isOuter ? '#c5bfae' : PALETTE.cliffRight;
+        ctx.fill();
+        if (!isOuter) {
+          ctx.strokeStyle = 'rgba(23,23,23,0.5)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
+
+      // Top diamond face
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh);
+      ctx.lineTo(cx + hw, cy);
+      ctx.lineTo(cx, cy + hh);
+      ctx.lineTo(cx - hw, cy);
+      ctx.closePath();
+
+      let fill = PALETTE.sand;
+      if (isOuter) {
+        fill = hash2(tx, ty, 3) > 0.5 ? '#e4dfd1' : '#dcd6c6';
+      } else {
+        if (elev === 2) fill = PALETTE.paper;
+        else if (elev === 1) fill = PALETTE.sandLight;
+        else fill = (tx + ty) % 2 === 0 ? PALETTE.sand : '#dbd5c5';
+
+        if (state.bloomActive) {
+          const distCenter = dist2D(tx + 0.5, ty + 0.5, state.size * 0.5, state.size * 0.5);
+          if (distCenter < state.bloomWave) {
+            fill = elev > 0 ? '#dcebd9' : '#cfe3cb';
+          }
+        }
+      }
+      ctx.fillStyle = fill;
+      ctx.fill();
+
+      // Shade refuge tint under Moebius arches
+      if (shaded && !isOuter) {
+        ctx.fillStyle = 'rgba(47, 125, 179, 0.14)';
+        ctx.fill();
+        // Diagonal ink hatch lines indicating cool shade
+        ctx.save();
+        ctx.clip();
+        ctx.strokeStyle = 'rgba(47, 125, 179, 0.25)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let k = -hw; k <= hw; k += 10) {
+          ctx.moveTo(cx + k - 12, cy - hh);
+          ctx.lineTo(cx + k + 18, cy + hh);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Crisp ligne claire border
+      ctx.strokeStyle = isOuter ? 'rgba(23,23,23,0.08)' : (elev > 0 ? 'rgba(23,23,23,0.48)' : 'rgba(23,23,23,0.2)');
+      ctx.lineWidth = elev > 0 ? 1.15 : 0.85;
+      ctx.stroke();
+
+      // Surface micro-details (pebbles, dry cracks, small grass tufts)
+      if (!isOuter && tileData) {
+        if (tileData.crack) {
+          ctx.beginPath();
+          ctx.moveTo(cx - 8, cy - 2);
+          ctx.lineTo(cx - 1, cy + 3);
+          ctx.lineTo(cx + 7, cy - 1);
+          ctx.strokeStyle = 'rgba(23,23,23,0.2)';
+          ctx.lineWidth = 0.9;
+          ctx.stroke();
+        }
+        if (tileData.pebble > 0) {
+          const px = cx + (tileData.pebble - 0.5) * 26;
+          const py = cy + ((tileData.pebble * 7) % 1 - 0.5) * 10;
+          ctx.beginPath();
+          ctx.ellipse(px, py, 3.2, 1.8, 0.2, 0, Math.PI * 2);
+          ctx.fillStyle = PALETTE.sandDark;
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(23,23,23,0.35)';
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+        }
+        if (tileData.tuft || (state.bloomActive && hash2(tx, ty, 9) > 0.72)) {
+          ctx.beginPath();
+          ctx.moveTo(cx + 9, cy + 2);
+          ctx.lineTo(cx + 6, cy - 5);
+          ctx.moveTo(cx + 9, cy + 2);
+          ctx.lineTo(cx + 10, cy - 6);
+          ctx.moveTo(cx + 9, cy + 2);
+          ctx.lineTo(cx + 13, cy - 4);
+          ctx.strokeStyle = state.bloomActive ? PALETTE.green : 'rgba(87, 84, 76, 0.55)';
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
+        }
+      }
+    }
+
+    function drawHazard(h) {
+      const elev = getElevationAt(h.x, h.y);
+      const pos = worldToScreen(h.x, h.y, elev);
+      const rx = h.radius * TILE_W * 0.48;
+      const ry = h.radius * TILE_H * 0.48;
+      const pulse = 1 + Math.sin(h.pulsePhase) * 0.06;
+
+      // Dash telegraph aiming line (stops at raised blocks/pillars)
+      if (h.state === 'windup') {
+        const end = worldToScreen(h.dashTargetX, h.dashTargetY, elev);
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([7, 5]);
+        ctx.moveTo(pos.x, pos.y);
+        ctx.lineTo(end.x, end.y);
+        ctx.strokeStyle = PALETTE.red;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+        // Target cross
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.ellipse(end.x, end.y, rx * 0.45, ry * 0.45, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(201,56,46,0.7)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Outer crimson heat disc
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(pos.x, pos.y, rx * pulse, ry * pulse, 0, 0, Math.PI * 2);
+      ctx.fillStyle = h.state === 'dash' ? 'rgba(235, 85, 71, 0.36)' : 'rgba(201, 56, 46, 0.22)';
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.red;
+      ctx.lineWidth = h.state === 'windup' || h.state === 'dash' ? 2.6 : 1.7;
+      ctx.stroke();
+
+      // Inner geometric Moebius ring
+      ctx.beginPath();
+      ctx.ellipse(pos.x, pos.y, rx * 0.62, ry * 0.62, 0, 0, Math.PI * 2);
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = PALETTE.redBright;
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Orbiting core eye
+      const coreScale = h.state === 'windup' ? 1.35 : 1.0;
+      ctx.beginPath();
+      ctx.ellipse(pos.x, pos.y, 7 * coreScale, 4.5 * coreScale, 0, 0, Math.PI * 2);
+      ctx.fillStyle = PALETTE.red;
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawObject(obj) {
+      if (obj.collected) return;
+      const elev = getElevationAt(obj.x, obj.y);
+      const p = worldToScreen(obj.x, obj.y, elev);
+      const isNear = state.interactTarget === obj;
+
+      // Subtle highlight ring if interactable and in range
+      if (isNear) {
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y, 26, 13, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = PALETTE.ink;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([4, 3]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      if (obj.kind === 'pillar') {
+        const h = obj.height * 28;
+        const w = 13;
+        // Shadow
+        ctx.beginPath();
+        ctx.ellipse(p.x + 12, p.y + 4, 18, 8, 0.2, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(23,23,23,0.14)';
+        ctx.fill();
+
+        // Left face
+        ctx.beginPath();
+        ctx.moveTo(p.x - w, p.y);
+        ctx.lineTo(p.x, p.y + 7);
+        ctx.lineTo(p.x, p.y + 7 - h);
+        ctx.lineTo(p.x - w, p.y - h + (obj.broken ? 8 : 0));
+        ctx.closePath();
+        ctx.fillStyle = PALETTE.paper;
+        ctx.fill();
+        ctx.strokeStyle = PALETTE.ink;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        // Right face
+        ctx.beginPath();
+        ctx.moveTo(p.x + w, p.y);
+        ctx.lineTo(p.x, p.y + 7);
+        ctx.lineTo(p.x, p.y + 7 - h);
+        ctx.lineTo(p.x + w, p.y - h);
+        ctx.closePath();
+        ctx.fillStyle = PALETTE.sandMid;
+        ctx.fill();
+        ctx.stroke();
+
+        // Top bevel
+        ctx.beginPath();
+        ctx.moveTo(p.x - w, p.y - h + (obj.broken ? 8 : 0));
+        ctx.lineTo(p.x, p.y + 7 - h);
+        ctx.lineTo(p.x + w, p.y - h);
+        ctx.lineTo(p.x, p.y - 6 - h + (obj.broken ? 5 : 0));
+        ctx.closePath();
+        ctx.fillStyle = PALETTE.white;
+        ctx.fill();
+        ctx.stroke();
+      } else if (obj.kind === 'arch') {
+        // Moebius monumental shade arch
+        const span = 34;
+        const h = 66;
+        ctx.save();
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = PALETTE.ink;
+
+        // Left leg
+        ctx.fillStyle = PALETTE.paper;
+        ctx.beginPath();
+        ctx.rect(p.x - span, p.y - h, 11, h + 4);
+        ctx.fill();
+        ctx.stroke();
+
+        // Right leg
+        ctx.fillStyle = PALETTE.sandMid;
+        ctx.beginPath();
+        ctx.rect(p.x + span - 11, p.y - h, 11, h + 4);
+        ctx.fill();
+        ctx.stroke();
+
+        // Curved lintel
+        ctx.fillStyle = PALETTE.white;
+        ctx.beginPath();
+        ctx.moveTo(p.x - span - 4, p.y - h);
+        ctx.quadraticCurveTo(p.x, p.y - h - 22, p.x + span + 4, p.y - h);
+        ctx.lineTo(p.x + span - 8, p.y - h + 11);
+        ctx.quadraticCurveTo(p.x, p.y - h - 4, p.x - span + 8, p.y - h + 11);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Geometric circle crest
+        ctx.beginPath();
+        ctx.arc(p.x, p.y - h - 4, 5, 0, Math.PI * 2);
+        ctx.fillStyle = PALETTE.blue;
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      } else if (obj.kind === 'condenser') {
+        // Blue atmospheric water condenser
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y + 3, 18, 9, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(23,23,23,0.16)';
+        ctx.fill();
+
+        // Basin
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y - 4, 16, 8, 0, 0, Math.PI * 2);
+        ctx.fillStyle = PALETTE.paper;
+        ctx.fill();
+        ctx.strokeStyle = PALETTE.ink;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Water level
+        if (obj.charge > 0.1) {
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y - 4, 12 * obj.charge, 5.5 * obj.charge, 0, 0, Math.PI * 2);
+          ctx.fillStyle = PALETTE.blueBright;
+          ctx.fill();
+        }
+
+        // Tall condensation fins
+        ctx.beginPath();
+        ctx.moveTo(p.x - 7, p.y - 8);
+        ctx.lineTo(p.x, p.y - 38);
+        ctx.lineTo(p.x + 7, p.y - 8);
+        ctx.closePath();
+        ctx.fillStyle = PALETTE.white;
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y - 40, 4, 0, Math.PI * 2);
+        ctx.fillStyle = obj.charge > 0.25 ? PALETTE.blue : PALETTE.grayMid;
+        ctx.fill();
+        ctx.stroke();
+      } else if (obj.kind === 'shoot') {
+        // Glowing green desert shoot
+        const sway = Math.sin(state.time * 3 + obj.x) * 2.5;
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y + 2, 10, 5, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(58, 140, 87, 0.2)';
+        ctx.fill();
+
+        ctx.strokeStyle = PALETTE.ink;
+        ctx.lineWidth = 1.4;
+        ctx.fillStyle = PALETTE.greenBright;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.quadraticCurveTo(p.x - 10, p.y - 12, p.x - 4 + sway, p.y - 22);
+        ctx.quadraticCurveTo(p.x + 4, p.y - 12, p.x, p.y);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = PALETTE.green;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.quadraticCurveTo(p.x + 12, p.y - 10, p.x + 8 + sway, p.y - 18);
+        ctx.quadraticCurveTo(p.x + 2, p.y - 7, p.x, p.y);
+        ctx.fill();
+        ctx.stroke();
+      } else if (obj.kind === 'thorn_plant') {
+        // Hostile fluted desert succulent with crimson firing buds
+        const swell = obj.telegraph > 0 ? 1 + (0.58 - obj.telegraph) * 0.55 : 1.0;
+
+        // Telegraph aim line
+        if (obj.telegraph > 0 && !obj.peaceful) {
+          const aimEnd = worldToScreen(obj.x + obj.aimX * 3.4, obj.y + obj.aimY * 3.4, elev);
+          ctx.beginPath();
+          ctx.setLineDash([4, 4]);
+          ctx.moveTo(p.x, p.y - 18);
+          ctx.lineTo(aimEnd.x, aimEnd.y - 10);
+          ctx.strokeStyle = 'rgba(201,56,46,0.65)';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Shadow
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y + 3, 17, 9, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(23,23,23,0.18)';
+        ctx.fill();
+
+        // Spiky succulent ribs
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.scale(swell, swell);
+        ctx.strokeStyle = PALETTE.ink;
+        ctx.lineWidth = 1.4;
+        for (let i = -2; i <= 2; i++) {
+          ctx.beginPath();
+          ctx.ellipse(i * 4.5, -13 + Math.abs(i) * 2, 5.5, 14 - Math.abs(i) * 2, i * 0.22, 0, Math.PI * 2);
+          ctx.fillStyle = i % 2 === 0 ? PALETTE.green : '#2f7046';
+          ctx.fill();
+          ctx.stroke();
+        }
+        // Crimson tip bud (turns calm white/green in finale)
+        ctx.beginPath();
+        ctx.arc(0, -26, obj.telegraph > 0 ? 6.5 : 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = obj.peaceful ? PALETTE.white : (obj.telegraph > 0 ? PALETTE.redBright : PALETTE.red);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      } else if (obj.kind === 'sample') {
+        // Crystalline mineral echo
+        const bob = Math.sin(state.time * 3.2 + obj.x) * 3;
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y + 2, 13, 6, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(47, 125, 179, 0.2)';
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y - 28 + bob);
+        ctx.lineTo(p.x + 10, p.y - 14 + bob);
+        ctx.lineTo(p.x, p.y - 2 + bob);
+        ctx.lineTo(p.x - 10, p.y - 14 + bob);
+        ctx.closePath();
+        ctx.fillStyle = obj.activated ? PALETTE.greenBright : PALETTE.blueBright;
+        ctx.fill();
+        ctx.strokeStyle = PALETTE.ink;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      } else if (obj.kind === 'beacon' || obj.kind === 'relay' || obj.kind === 'triad') {
+        // Tall resonance beacon / relay / triad obelisk
+        const active = !!obj.activated;
+        const h = obj.kind === 'triad' ? 76 : 56;
+        const glowColor = obj.kind === 'triad' ? PALETTE.greenBright : PALETTE.blueBright;
+
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y + 4, 20, 10, 0, 0, Math.PI * 2);
+        ctx.fillStyle = active ? 'rgba(82, 169, 224, 0.24)' : 'rgba(23,23,23,0.16)';
+        ctx.fill();
+
+        // Spire body
+        ctx.beginPath();
+        ctx.moveTo(p.x - 11, p.y + 2);
+        ctx.lineTo(p.x - 5, p.y - h);
+        ctx.lineTo(p.x + 5, p.y - h);
+        ctx.lineTo(p.x + 11, p.y + 2);
+        ctx.closePath();
+        ctx.fillStyle = active ? PALETTE.white : PALETTE.sandMid;
+        ctx.fill();
+        ctx.strokeStyle = PALETTE.ink;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // Center stripe
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y + 2);
+        ctx.lineTo(p.x, p.y - h);
+        ctx.strokeStyle = 'rgba(23,23,23,0.35)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Floating geometric halo
+        const floatY = Math.sin(state.time * 3 + obj.x) * 3;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y - h - 10 + floatY, active ? 8 : 6, 0, Math.PI * 2);
+        ctx.fillStyle = active ? glowColor : PALETTE.paper;
+        ctx.fill();
+        ctx.strokeStyle = PALETTE.ink;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        if (active) {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y - h - 10 + floatY, 13 + Math.sin(state.time * 5) * 2, 0, Math.PI * 2);
+          ctx.strokeStyle = glowColor;
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+      } else if (obj.kind === 'monolith') {
+        // Exit Monolith of the North
+        const unlocked = state.exitUnlocked;
+        const h = 88;
+        const w = 18;
+
+        // Ground halo
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y + 4, 30, 15, 0, 0, Math.PI * 2);
+        ctx.fillStyle = unlocked ? 'rgba(47, 125, 179, 0.2)' : 'rgba(23,23,23,0.16)';
+        ctx.fill();
+        if (unlocked) {
+          ctx.strokeStyle = PALETTE.blue;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        // Left face
+        ctx.beginPath();
+        ctx.moveTo(p.x - w, p.y + 2);
+        ctx.lineTo(p.x, p.y + 11);
+        ctx.lineTo(p.x, p.y + 11 - h);
+        ctx.lineTo(p.x - w, p.y + 2 - h);
+        ctx.closePath();
+        ctx.fillStyle = unlocked ? PALETTE.white : PALETTE.sandLight;
+        ctx.fill();
+        ctx.strokeStyle = PALETTE.ink;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        // Right face
+        ctx.beginPath();
+        ctx.moveTo(p.x + w, p.y + 2);
+        ctx.lineTo(p.x, p.y + 11);
+        ctx.lineTo(p.x, p.y + 11 - h);
+        ctx.lineTo(p.x + w, p.y + 2 - h);
+        ctx.closePath();
+        ctx.fillStyle = unlocked ? PALETTE.bone : PALETTE.sandDark;
+        ctx.fill();
+        ctx.stroke();
+
+        // Top bevel
+        ctx.beginPath();
+        ctx.moveTo(p.x - w, p.y + 2 - h);
+        ctx.lineTo(p.x, p.y + 11 - h);
+        ctx.lineTo(p.x + w, p.y + 2 - h);
+        ctx.lineTo(p.x, p.y - 7 - h);
+        ctx.closePath();
+        ctx.fillStyle = PALETTE.white;
+        ctx.fill();
+        ctx.stroke();
+
+        // Luminous rune slit
+        ctx.beginPath();
+        ctx.moveTo(p.x - 9, p.y - 20);
+        ctx.lineTo(p.x - 9, p.y - h + 20);
+        ctx.strokeStyle = unlocked ? PALETTE.blueBright : PALETTE.grayMid;
+        ctx.lineWidth = 3.2;
+        ctx.stroke();
+
+        // Floating compass ring when unlocked
+        if (unlocked) {
+          const ringY = p.y - h - 18 + Math.sin(state.time * 2.6) * 4;
+          ctx.beginPath();
+          ctx.ellipse(p.x, ringY, 15, 7, 0, 0, Math.PI * 2);
+          ctx.strokeStyle = PALETTE.blue;
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+        }
+      }
+    }
+
+    function drawPlayer() {
+      const pl = state.player;
+      const elev = getElevationAt(pl.x, pl.y);
+      const p = worldToScreen(pl.x, pl.y, elev);
+
+      // Invulnerability flicker
+      if (pl.invulnTimer > 0 && Math.floor(state.time * 18) % 2 === 0) {
+        return;
+      }
+
+      const moving = pl.speed > 0.2;
+      const exhausted = pl.energy < 20;
+      const breath = Math.sin(state.time * (exhausted ? 6.5 : 2.8)) * (exhausted ? 1.8 : 0.9);
+      const bob = moving ? Math.abs(Math.sin(pl.walkPhase)) * (pl.sprinting ? 4.2 : 2.6) : 0;
+
+      // Facing vector projected into screen X for lean & profile
+      const screenDirX = pl.facingX - pl.facingY;
+      const flip = screenDirX >= 0 ? 1 : -1;
+      const lean = moving ? (pl.sprinting ? 5.5 : 2.4) * flip : (exhausted ? 2.5 * flip : 0);
+
+      const hipY = p.y - 13 - bob;
+      const shoulderY = p.y - 27 - bob + breath + (exhausted ? 2.2 : 0);
+      const headY = shoulderY - 8.5;
+
+      // Ground soft shadow
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + 2, 13, 6.2, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(23, 23, 23, 0.22)';
+      ctx.fill();
+
+      // Articulated Legs
+      const stride = moving ? Math.sin(pl.walkPhase) * (pl.sprinting ? 9.5 : 6.5) : 0;
+      const liftL = moving ? Math.max(0, Math.cos(pl.walkPhase)) * 4 : 0;
+      const liftR = moving ? Math.max(0, -Math.cos(pl.walkPhase)) * 4 : 0;
+
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // Back leg
+      ctx.beginPath();
+      ctx.moveTo(p.x - 2 * flip, hipY);
+      ctx.lineTo(p.x - stride * 0.45, hipY + 7 - liftL * 0.5);
+      ctx.lineTo(p.x - stride, p.y + 1 - liftL);
+      ctx.stroke();
+
+      // Front leg
+      ctx.beginPath();
+      ctx.moveTo(p.x + 2 * flip, hipY);
+      ctx.lineTo(p.x + stride * 0.45, hipY + 7 - liftR * 0.5);
+      ctx.lineTo(p.x + stride, p.y + 1 - liftR);
+      ctx.stroke();
+
+      // Flowing Physics Scarf (drawn behind torso & head)
+      if (pl.scarf.length > 1) {
+        ctx.save();
+        ctx.beginPath();
+        for (let i = 0; i < pl.scarf.length; i++) {
+          const sx = pl.scarf[i].x - state.camera.x + state.viewW * 0.5;
+          const sy = pl.scarf[i].y - state.camera.y + state.viewH * 0.5;
+          if (i === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.strokeStyle = PALETTE.ink;
+        ctx.lineWidth = 6.2;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+
+        ctx.strokeStyle = pl.hitFlash > 0 ? PALETTE.redBright : PALETTE.paper;
+        ctx.lineWidth = 3.6;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // White Moebius Tunic / Cloak Body
+      ctx.beginPath();
+      ctx.moveTo(p.x + lean - 5.5, shoulderY);
+      ctx.lineTo(p.x + lean + 5.5, shoulderY);
+      ctx.quadraticCurveTo(p.x + 8.5, hipY + 1, p.x + 7 - stride * 0.2, hipY + 5);
+      ctx.lineTo(p.x - 7 + stride * 0.2, hipY + 5);
+      ctx.quadraticCurveTo(p.x - 8.5, hipY + 1, p.x + lean - 5.5, shoulderY);
+      ctx.closePath();
+      ctx.fillStyle = pl.hitFlash > 0 ? '#ffd7d4' : PALETTE.white;
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Articulated Arms (reach forward when interacting)
+      const armSwing = moving ? -Math.sin(pl.walkPhase) * 6 : 0;
+      const reach = pl.interactAnim > 0 ? Math.sin((pl.interactAnim / 0.35) * Math.PI) * 9 : 0;
+      ctx.beginPath();
+      ctx.moveTo(p.x + lean + 4 * flip, shoulderY + 2);
+      ctx.lineTo(p.x + lean + (6 + reach) * flip + armSwing * 0.5, shoulderY + 10 - reach * 0.5);
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 2.0;
+      ctx.stroke();
+
+      // Scarf collar brooch
+      ctx.beginPath();
+      ctx.arc(p.x + lean + 1.5 * flip, shoulderY + 1.5, 2.3, 0, Math.PI * 2);
+      ctx.fillStyle = PALETTE.red;
+      ctx.fill();
+
+      // Organic White Humanoid Head & Hood/Helmet contour
+      ctx.beginPath();
+      ctx.ellipse(p.x + lean * 1.15, headY, 5.8, 6.4, 0, 0, Math.PI * 2);
+      ctx.fillStyle = PALETTE.white;
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Minimal dark visor / gaze line
+      ctx.beginPath();
+      ctx.moveTo(p.x + lean * 1.15 + 1.5 * flip, headY - 0.5);
+      ctx.lineTo(p.x + lean * 1.15 + 4.8 * flip, headY - 0.5);
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    function drawProjectiles() {
+      for (const pr of state.projectiles) {
+        const pos = worldToScreen(pr.x, pr.y, pr.elev);
+        const nextPos = worldToScreen(pr.x + pr.vx * 0.05, pr.y + pr.vy * 0.05, pr.elev);
+        const ang = Math.atan2(nextPos.y - pos.y, nextPos.x - pos.x);
+
+        ctx.save();
+        ctx.translate(pos.x, pos.y - 12);
+        ctx.rotate(ang);
+        ctx.beginPath();
+        ctx.moveTo(10, 0);
+        ctx.lineTo(-6, -3.5);
+        ctx.lineTo(-3, 0);
+        ctx.lineTo(-6, 3.5);
+        ctx.closePath();
+        ctx.fillStyle = PALETTE.redBright;
+        ctx.fill();
+        ctx.strokeStyle = PALETTE.ink;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function drawCompassWayfinder() {
+      if (state.mode !== 'playing' || state.bloomActive || state.transition.active) return;
+
+      // Point toward nearest unactivated goal object or unlocked monolith
+      let target = null;
+      let bestDist = Infinity;
+      const pl = state.player;
+      for (const obj of state.objects) {
+        const isGoal = (obj.kind === 'beacon' || obj.kind === 'sample' || obj.kind === 'relay' || obj.kind === 'triad') && !obj.activated;
+        const isExit = obj.kind === 'monolith' && state.exitUnlocked;
+        if (!isGoal && !isExit) continue;
+        const d = dist2D(pl.x, pl.y, obj.x, obj.y);
+        if (d < bestDist) {
+          bestDist = d;
+          target = obj;
+        }
+      }
+      if (!target) return;
+
+      const tPos = worldToScreen(target.x, target.y, getElevationAt(target.x, target.y));
+      // Only show edge needle if target is off-screen
+      if (tPos.x > 60 && tPos.x < state.viewW - 60 && tPos.y > 60 && tPos.y < state.viewH - 60) return;
+
+      const cx = state.viewW * 0.5;
+      const cy = state.viewH * 0.5;
+      const ang = Math.atan2(tPos.y - cy, tPos.x - cx);
+      const radiusX = state.viewW * 0.5 - 42;
+      const radiusY = state.viewH * 0.5 - 42;
+      const ix = cx + Math.cos(ang) * Math.min(radiusX, Math.abs(radiusY / (Math.sin(ang) || 0.001)));
+      const iy = cy + Math.sin(ang) * Math.min(radiusY, Math.abs(radiusX / (Math.cos(ang) || 0.001)));
+
+      ctx.save();
+      ctx.translate(clamp(ix, 42, state.viewW - 42), clamp(iy, 88, state.viewH - 42));
+      ctx.rotate(ang);
+      ctx.beginPath();
+      ctx.moveTo(11, 0);
+      ctx.lineTo(-6, -6);
+      ctx.lineTo(-3, 0);
+      ctx.lineTo(-6, 6);
+      ctx.closePath();
+      ctx.fillStyle = target.kind === 'monolith' ? PALETTE.blueBright : PALETTE.ink;
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.paper;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawTransitionOverlay() {
+      const tr = state.transition;
+      if (!tr.active) return;
+
+      const maxR = Math.hypot(state.viewW, state.viewH) * 1.05;
+      const isRespawn = tr.type === 'respawn';
+
+      ctx.save();
+      if (tr.phase === 'out') {
+        const t = clamp(tr.timer / tr.outDuration, 0, 1);
+        const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        const r = eased * maxR;
+
+        // Expanding parchment or crimson circle from activation origin
+        ctx.beginPath();
+        ctx.arc(tr.originX, tr.originY, r, 0, Math.PI * 2);
+        ctx.fillStyle = isRespawn ? '#e9d3cf' : PALETTE.paper;
+        ctx.fill();
+
+        // Moebius compass rings
+        ctx.strokeStyle = isRespawn ? PALETTE.red : PALETTE.ink;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(tr.originX, tr.originY, Math.max(0, r - 24), 0, Math.PI * 2);
+        ctx.setLineDash([10, 8]);
+        ctx.strokeStyle = isRespawn ? 'rgba(201,56,46,0.55)' : 'rgba(23,23,23,0.35)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        if (t > 0.42) {
+          const textAlpha = clamp((t - 0.42) / 0.35, 0, 1);
+          drawTransitionTitle(textAlpha, isRespawn);
+        }
+      } else {
+        const t = clamp(tr.timer / tr.inDuration, 0, 1);
+        const eased = 1 - Math.pow(1 - t, 3);
+        const holeR = eased * maxR;
+
+        // Iris-out revealing the new territory from the player's position
+        ctx.beginPath();
+        ctx.rect(0, 0, state.viewW, state.viewH);
+        ctx.arc(tr.originX, tr.originY, holeR, 0, Math.PI * 2, true);
+        ctx.fillStyle = isRespawn ? '#e9d3cf' : PALETTE.paper;
+        ctx.fill('evenodd');
+
+        // Crisp ink iris ring
+        ctx.beginPath();
+        ctx.arc(tr.originX, tr.originY, holeR, 0, Math.PI * 2);
+        ctx.strokeStyle = isRespawn ? PALETTE.red : PALETTE.ink;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+
+        if (t < 0.45) {
+          const textAlpha = clamp(1 - t / 0.45, 0, 1);
+          drawTransitionTitle(textAlpha, isRespawn);
+        }
+      }
+      ctx.restore();
+    }
+
+    function drawTransitionTitle(alpha, isRespawn) {
+      const tr = state.transition;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const cx = state.viewW * 0.5;
+      const cy = state.viewH * 0.5;
+
+      // Decorative geometric line
+      ctx.strokeStyle = isRespawn ? PALETTE.red : PALETTE.ink;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(cx - 120, cy - 36);
+      ctx.lineTo(cx + 120, cy - 36);
+      ctx.stroke();
+
+      ctx.font = '700 11px "Space Mono", monospace';
+      ctx.fillStyle = isRespawn ? PALETTE.red : PALETTE.grayDark;
+      ctx.fillText(tr.eyebrow, cx, cy - 50);
+
+      ctx.font = '800 32px "Inter", sans-serif';
+      ctx.fillStyle = PALETTE.ink;
+      ctx.fillText(tr.title, cx, cy - 4);
+
+      ctx.font = '400 13px "Inter", sans-serif';
+      ctx.fillStyle = '#3a3832';
+      ctx.fillText(tr.subtitle, cx, cy + 28);
+      ctx.restore();
+    }
+
+    function render() {
+      ctx.save();
+      ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+
+      // Sky / desert parchment base
+      ctx.fillStyle = PALETTE.bone;
+      ctx.fillRect(0, 0, state.viewW, state.viewH);
+
+      // Subtle atmospheric camera shake
+      if (state.shake > 0) {
+        const sx = (Math.random() - 0.5) * state.shake;
+        const sy = (Math.random() - 0.5) * state.shake;
+        ctx.translate(sx, sy);
+      }
+
+      // 1. Continuous Moebius Outer Desert Skirt + Playable Isometric Grid (painter's order)
+      const pad = 7;
+      const S = state.size;
+      for (let sum = -pad * 2; sum <= (S + pad) * 2; sum++) {
+        for (let tx = -pad; tx < S + pad; tx++) {
+          const ty = sum - tx;
+          if (ty < -pad || ty >= S + pad) continue;
+          const isOuter = tx < 0 || tx >= S || ty < 0 || ty >= S;
+          if (isOuter) {
+            drawTile(tx, ty, 0, false, null, true);
+          } else {
+            const tile = state.grid[ty][tx];
+            drawTile(tx, ty, tile.elev, tile.shaded, tile, false);
+          }
+        }
+      }
+
+      // 2. Footprints on sand
+      for (const fp of state.footprints) {
+        const pos = worldToScreen(fp.x, fp.y, fp.elev);
+        ctx.beginPath();
+        ctx.ellipse(pos.x, pos.y, 3.2, 1.8, 0.3, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(23, 23, 23, ${fp.alpha * 0.45})`;
+        ctx.fill();
+      }
+
+      // 3. Crimson Scorch Trails
+      for (const sc of state.scorchTrails) {
+        const pos = worldToScreen(sc.x, sc.y, getElevationAt(sc.x, sc.y));
+        ctx.beginPath();
+        ctx.ellipse(pos.x, pos.y, sc.r * 24, sc.r * 12, 0, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(201, 56, 46, ${sc.alpha * 0.35})`;
+        ctx.fill();
+      }
+
+      // 4. Click-to-move destination marker
+      if (state.moveTarget) {
+        const mt = worldToScreen(state.moveTarget.x, state.moveTarget.y, getElevationAt(state.moveTarget.x, state.moveTarget.y));
+        const r = 10 + Math.sin(state.time * 8) * 2.5;
+        ctx.beginPath();
+        ctx.ellipse(mt.x, mt.y, r, r * 0.5, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = PALETTE.ink;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
+
+      // 5. Red Circular Hazards (drawn on ground plane)
+      for (const h of state.hazards) {
+        drawHazard(h);
+      }
+
+      // 6. Depth-sorted Entities (Objects + Player)
+      const renderables = [];
+      for (const obj of state.objects) {
+        if (!obj.collected) {
+          renderables.push({ depth: obj.x + obj.y, draw: () => drawObject(obj) });
+        }
+      }
+      renderables.push({ depth: state.player.x + state.player.y + 0.05, draw: drawPlayer });
+      renderables.sort((a, b) => a.depth - b.depth);
+      for (const item of renderables) {
+        item.draw();
+      }
+
+      // 7. Thorn Projectiles
+      drawProjectiles();
+
+      // 8. Particles
+      for (const pt of state.particles) {
+        const pos = worldToScreen(pt.x, pt.y, pt.z);
+        ctx.globalAlpha = clamp(pt.life / pt.maxLife, 0, 1);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // 9. Atmospheric Moebius Wind Streaks
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+      ctx.lineWidth = 1.1;
+      for (const w of state.windStreaks) {
+        ctx.globalAlpha = w.alpha;
+        ctx.beginPath();
+        ctx.moveTo(w.x, w.y);
+        ctx.lineTo(w.x + w.len, w.y + w.len * 0.22);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      // 10. Offscreen Objective Compass Needle
+      drawCompassWayfinder();
+
+      // 11. Seamless Level Transition Overlay
+      drawTransitionOverlay();
+
+      ctx.restore();
+    }
+
+    /* =========================================================================
+       12. RESIZE & INPUT EVENT LISTENERS
+       ========================================================================= */
+    function resizeCanvas() {
+      state.viewW = window.innerWidth || 960;
+      state.viewH = window.innerHeight || 600;
+      state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dom.canvas.width = Math.floor(state.viewW * state.dpr);
+      dom.canvas.height = Math.floor(state.viewH * state.dpr);
+      initWind();
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+
+    window.addEventListener('keydown', (e) => {
+      sound.unlock();
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+        e.preventDefault();
+      }
+
+      if (e.code === 'KeyM' || e.code === 'Escape') {
+        if (state.mode === 'journal') {
+          closeJournal();
+        } else if (state.mode === 'playing') {
+          openMenu();
+        }
+        return;
+      }
+
+      if (e.code === 'KeyJ') {
+        if (state.mode === 'playing') openJournal();
+        else if (state.mode === 'journal') closeJournal();
+        return;
+      }
+
+      if (state.mode !== 'playing') return;
+
+      state.keys[e.code] = true;
+
+      if (e.code === 'KeyE' || e.code === 'Space') {
+        interact();
+      } else if (e.code === 'Digit1') {
+        consumeRation();
+      } else if (e.code === 'KeyR' && !state.transition.active) {
+        const pl = state.player;
+        const scr = worldToScreen(pl.x, pl.y, getElevationAt(pl.x, pl.y));
+        startTransition('respawn', state.levelIndex, scr.x, scr.y);
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      state.keys[e.code] = false;
+    });
+
+    // Click / tap on canvas to move or interact
+    dom.canvas.addEventListener('pointerdown', (e) => {
+      if (state.mode !== 'playing' || state.transition.active) return;
+      sound.unlock();
+      const rect = dom.canvas.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+      const worldPos = screenToWorld(sx, sy);
+
+      // If clicking directly on an interactable near the player, trigger interact
+      if (state.interactTarget && dist2D(worldPos.x, worldPos.y, state.interactTarget.x, state.interactTarget.y) < 1.2) {
+        interact();
+        return;
+      }
+
+      state.moveTarget = {
+        x: clamp(worldPos.x, 0.7, state.size - 0.7),
+        y: clamp(worldPos.y, 0.7, state.size - 0.7)
+      };
+    });
+
+    // HUD & Overlay Buttons
+    dom.continueBtn.addEventListener('click', () => {
+      sound.unlock();
+      startGameAt(clamp(saveData.unlocked - 1, 0, LEVELS.length - 1));
+    });
+
+    dom.newBtn.addEventListener('click', () => {
+      sound.unlock();
+      saveData = defaultSave();
+      persistSave();
+      renderLevelGrid();
+      startGameAt(0);
+    });
+
+    dom.soundBtn.addEventListener('click', () => {
+      sound.enabled = !sound.enabled;
+      if (sound.enabled) sound.unlock();
+      dom.soundBtn.textContent = sound.enabled ? 'SONIDO: ON' : 'SONIDO: OFF';
+    });
+
+    dom.journalBtn.addEventListener('click', openJournal);
+    dom.closeJournal.addEventListener('click', closeJournal);
+    dom.menuBtn.addEventListener('click', openMenu);
+    dom.prompt.addEventListener('click', interact);
+
+    // Touch Joystick & Mobile Buttons
+    dom.joystick.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      sound.unlock();
+      const t = e.changedTouches[0];
+      state.joy.active = true;
+      state.joy.touchId = t.identifier;
+      updateJoystick(t);
+    }, { passive: false });
+
+    dom.joystick.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (t.identifier === state.joy.touchId) {
+          updateJoystick(t);
+          break;
+        }
+      }
+    }, { passive: false });
+
+    const endJoy = (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === state.joy.touchId) {
+          state.joy.active = false;
+          state.joy.dx = 0;
+          state.joy.dy = 0;
+          state.joy.touchId = null;
+          dom.joystickKnob.style.transform = 'translate(0px, 0px)';
+          break;
+        }
+      }
+    };
+    dom.joystick.addEventListener('touchend', endJoy);
+    dom.joystick.addEventListener('touchcancel', endJoy);
+
+    function updateJoystick(touch) {
+      const rect = dom.joystick.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      const maxR = rect.width * 0.36;
+      const dx = touch.clientX - cx;
+      const dy = touch.clientY - cy;
+      const d = Math.hypot(dx, dy);
+      const clamped = Math.min(d, maxR);
+      const ang = Math.atan2(dy, dx);
+      const nx = (Math.cos(ang) * clamped) / maxR;
+      const ny = (Math.sin(ang) * clamped) / maxR;
+      state.joy.dx = nx;
+      state.joy.dy = ny;
+      dom.joystickKnob.style.transform = `translate(${nx * maxR}px, ${ny * maxR}px)`;
+    }
+
+    // Action Sticks: tiny deflections trigger immediately (high sensitivity)
+    const STICK_TRIGGER = 0.26;   // fire threshold for BROTE / ACCIÓN
+    const STICK_REARM = 0.09;     // must relax this far to fire again
+    const STICK_HOLD_ON = 0.22;   // sprint engages at this deflection
+    const STICK_HOLD_OFF = 0.08;  // sprint releases below this
+    const STICK_TRAVEL = 0.27;    // knob travel as a fraction of stick width
+
+    const actionSticks = [
+      { el: dom.stickRation, knob: dom.stickRationKnob, hold: false, fire: consumeRation },
+      { el: dom.stickSprint, knob: dom.stickSprintKnob, hold: true },
+      { el: dom.stickInteract, knob: dom.stickInteractKnob, hold: false, fire: interact }
+    ];
+    for (const stick of actionSticks) {
+      stick.pointerId = null;
+      stick.rect = null;
+      stick.maxR = 0;
+      stick.armed = true;
+      stick.active = false;
+    }
+
+    function setStickActive(stick, active) {
+      if (stick.active === active) return;
+      stick.active = active;
+      stick.el.classList.toggle('active', active);
+    }
+
+    function setStickVisual(stick, x, y) {
+      stick.el.style.setProperty('--kx', `${x}px`);
+      stick.el.style.setProperty('--ky', `${y}px`);
+    }
+
+    function updateActionStick(stick, clientX, clientY) {
+      const rect = stick.rect;
+      if (!rect) return;
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      const dx = clientX - cx;
+      const dy = clientY - cy;
+      const d = Math.hypot(dx, dy);
+      const clamped = Math.min(d, stick.maxR);
+      let kx = 0;
+      let ky = 0;
+      let mag = 0;
+      if (d > 0.001) {
+        kx = (dx / d) * clamped;
+        ky = (dy / d) * clamped;
+        mag = clamped / stick.maxR;
+      }
+      setStickVisual(stick, kx, ky);
+
+      if (stick.hold) {
+        const on = stick.active ? mag >= STICK_HOLD_OFF : mag >= STICK_HOLD_ON;
+        setStickActive(stick, on);
+        state.touchSprinting = on;
+        return;
+      }
+
+      if (mag < STICK_REARM) stick.armed = true;
+      if (mag >= STICK_TRIGGER && stick.armed) {
+        stick.armed = false;
+        setStickActive(stick, true);
+        stick.el.classList.remove('pulse');
+        void stick.el.offsetWidth;
+        stick.el.classList.add('pulse');
+        stick.fire();
+      } else if (stick.active && mag < STICK_TRIGGER) {
+        setStickActive(stick, false);
+      }
+    }
+
+    function startStick(stick, e) {
+      if (stick.pointerId !== null) return;
+      e.preventDefault();
+      sound.unlock();
+      stick.pointerId = e.pointerId;
+      stick.rect = stick.el.getBoundingClientRect();
+      stick.maxR = Math.max(8, stick.rect.width * STICK_TRAVEL);
+      stick.armed = true;
+      stick.active = false;
+      stick.el.classList.remove('active', 'pulse');
+      stick.el.classList.add('engaged');
+      try {
+        stick.el.setPointerCapture(e.pointerId);
+      } catch (_) {
+        // Ignore capture failures on older browsers
+      }
+      updateActionStick(stick, e.clientX, e.clientY);
+    }
+
+    function moveStick(stick, e) {
+      if (e.pointerId !== stick.pointerId) return;
+      e.preventDefault();
+      updateActionStick(stick, e.clientX, e.clientY);
+    }
+
+    function endStick(stick, e) {
+      if (e.pointerId !== stick.pointerId) return;
+      stick.pointerId = null;
+      stick.rect = null;
+      stick.armed = true;
+      stick.el.classList.remove('engaged', 'pulse');
+      setStickVisual(stick, 0, 0);
+      setStickActive(stick, false);
+      if (stick.hold) state.touchSprinting = false;
+      try {
+        if (stick.el.hasPointerCapture(e.pointerId)) stick.el.releasePointerCapture(e.pointerId);
+      } catch (_) {
+        // Ignore capture failures
+      }
+    }
+
+    function resetActionSticks() {
+      for (const stick of actionSticks) {
+        stick.pointerId = null;
+        stick.rect = null;
+        stick.armed = true;
+        stick.el.classList.remove('engaged', 'active', 'pulse');
+        setStickVisual(stick, 0, 0);
+        setStickActive(stick, false);
+      }
+      state.touchSprinting = false;
+    }
+
+    for (const stick of actionSticks) {
+      stick.el.addEventListener('pointerdown', (e) => startStick(stick, e));
+      stick.el.addEventListener('pointermove', (e) => moveStick(stick, e));
+      stick.el.addEventListener('pointerup', (e) => endStick(stick, e));
+      stick.el.addEventListener('pointercancel', (e) => endStick(stick, e));
+      stick.el.addEventListener('lostpointercapture', (e) => endStick(stick, e));
+      stick.el.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+
+    /* =========================================================================
+       13. PWA INSTALLATION, SERVICE WORKER & MAIN ANIMATION LOOP
+       ========================================================================= */
+    let deferredInstallPrompt = null;
+
+    function initPWA() {
+      // Register Service Worker when served over HTTP(S) or localhost
+      try {
+        const isHttp = window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+        if ('serviceWorker' in navigator && isHttp) {
+          navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+        }
+      } catch (_) {
+        // Ignore in sandboxed preview environments
+      }
+
+      // Capture native install prompt on Android Chrome / Edge
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        if (dom.installBtn) dom.installBtn.classList.remove('hidden');
+      });
+
+      window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        if (dom.installBtn) dom.installBtn.classList.add('hidden');
+        showToast('Walker instalada en el dispositivo.', 3.0);
+      });
+
+      if (dom.installBtn) {
+        dom.installBtn.addEventListener('click', async () => {
+          if (!deferredInstallPrompt) return;
+          try {
+            deferredInstallPrompt.prompt();
+            const choice = await deferredInstallPrompt.userChoice;
+            if (choice && choice.outcome === 'accepted') {
+              dom.installBtn.classList.add('hidden');
+            }
+          } catch (_) {
+            // Ignore dismissed prompt errors
+          }
+          deferredInstallPrompt = null;
+        });
+      }
+    }
+
+    let lastTime = 0;
+    function gameLoop(now) {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      lastTime = now;
+      update(dt);
+      render();
+      window.requestAnimationFrame(gameLoop);
+    }
+
+    window.onload = function () {
+      resizeCanvas();
+      initPWA();
+      buildLevel(clamp(saveData.unlocked - 1, 0, LEVELS.length - 1), false);
+      renderLevelGrid();
+      lastTime = performance.now();
+      window.requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>

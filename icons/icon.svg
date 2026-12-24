@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Walker">
+  <title>Walker</title>
+  <!-- Desert bone parchment background (safe maskable bleed) -->
+  <rect width="512" height="512" fill="#ebe7dc"/>
+
+  <!-- Geometric Moebius crimson sun disc & orbital ring -->
+  <circle cx="356" cy="144" r="78" fill="#c9382e" fill-opacity="0.16"/>
+  <circle cx="356" cy="144" r="52" fill="#c9382e"/>
+  <circle cx="356" cy="144" r="96" fill="none" stroke="#171717" stroke-width="4" stroke-dasharray="14 10" opacity="0.45"/>
+
+  <!-- Isometric stepped desert platform -->
+  <polygon points="256,222 440,314 256,406 72,314" fill="#dfd9c9" stroke="#171717" stroke-width="6" stroke-linejoin="round"/>
+  <polygon points="72,314 256,406 256,448 72,356" fill="#c7c1b0" stroke="#171717" stroke-width="6" stroke-linejoin="round"/>
+  <polygon points="440,314 256,406 256,448 440,356" fill="#aba595" stroke="#171717" stroke-width="6" stroke-linejoin="round"/>
+
+  <!-- Moebius cliff ink hatching -->
+  <g stroke="#171717" stroke-width="3" opacity="0.35">
+    <line x1="118" y1="340" x2="118" y2="375"/>
+    <line x1="164" y1="363" x2="164" y2="398"/>
+    <line x1="210" y1="386" x2="210" y2="421"/>
+  </g>
+
+  <!-- Northern Monolith with luminous blue rune -->
+  <polygon points="296,268 332,286 332,126 296,108" fill="#fbfaf6" stroke="#171717" stroke-width="6" stroke-linejoin="round"/>
+  <polygon points="332,286 368,268 368,108 332,126" fill="#d4cebd" stroke="#171717" stroke-width="6" stroke-linejoin="round"/>
+  <polygon points="296,108 332,126 368,108 332,90" fill="#ffffff" stroke="#171717" stroke-width="6" stroke-linejoin="round"/>
+  <line x1="314" y1="146" x2="314" y2="246" stroke="#2f7db3" stroke-width="9" stroke-linecap="round"/>
+
+  <!-- Organic white walker silhouette with flowing scarf -->
+  <ellipse cx="198" cy="316" rx="28" ry="13" fill="#171717" opacity="0.22"/>
+  <!-- Flowing scarf -->
+  <path d="M196,238 Q162,244 132,262" fill="none" stroke="#171717" stroke-width="15" stroke-linecap="round"/>
+  <path d="M196,238 Q162,244 132,262" fill="none" stroke="#f6f3eb" stroke-width="8" stroke-linecap="round"/>
+  <!-- Legs -->
+  <path d="M192,276 L180,312 M206,276 L218,314" stroke="#171717" stroke-width="7" stroke-linecap="round"/>
+  <!-- White tunic -->
+  <path d="M184,234 L214,234 L222,282 L176,282 Z" fill="#fbfaf6" stroke="#171717" stroke-width="6" stroke-linejoin="round"/>
+  <!-- Crimson scarf clasp -->
+  <circle cx="204" cy="240" r="5" fill="#c9382e"/>
+  <!-- Head & visor -->
+  <circle cx="201" cy="212" r="17" fill="#fbfaf6" stroke="#171717" stroke-width="6"/>
+  <line x1="204" y1="211" x2="215" y2="211" stroke="#171717" stroke-width="5" stroke-linecap="round"/>
+</svg>
