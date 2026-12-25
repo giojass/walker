@@ -6,6 +6,7 @@ declare(strict_types=1);
  *
  * GET  api/scores.php?action=status
  * GET  api/scores.php?action=leaderboard&type=general
+ * GET  api/scores.php?action=leaderboard&type=levels
  * GET  api/scores.php?action=leaderboard&type=level&level=1
  * POST api/scores.php  { nickname, level, time_ms, completed_at }
  *
@@ -69,6 +70,7 @@ function walker_int_or_null($value)
 }
 
 const WALKER_MAX_TIME_MS = 86400000; // 24 horas
+const WALKER_LEADERBOARD_LIMIT = 10; // mejores tiempos por tabla / nivel
 
 try {
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
@@ -109,7 +111,7 @@ try {
                  WHERE level = :level
                  GROUP BY nickname
                  ORDER BY best_ms ASC, last_at ASC, nickname ASC
-                 LIMIT 20'
+                 LIMIT 10'
             );
             $stmt->execute([':level' => $level]);
 
@@ -133,6 +135,47 @@ try {
             ]);
         }
 
+        if ($type === 'levels') {
+            $stmt = $pdo->query(
+                'SELECT level,
+                        nickname,
+                        MIN(time_ms) AS best_ms,
+                        COUNT(*) AS attempts,
+                        MAX(completed_at) AS last_at
+                 FROM walker_scores
+                 GROUP BY level, nickname
+                 ORDER BY level ASC, best_ms ASC, last_at ASC, nickname ASC'
+            );
+
+            $levels = [];
+            for ($levelId = 1; $levelId <= 10; $levelId++) {
+                $levels[(string) $levelId] = [];
+            }
+            foreach ($stmt->fetchAll() as $row) {
+                $levelId = (int) $row['level'];
+                if ($levelId < 1 || $levelId > 10) {
+                    continue;
+                }
+                $key = (string) $levelId;
+                if (count($levels[$key]) >= WALKER_LEADERBOARD_LIMIT) {
+                    continue;
+                }
+                $levels[$key][] = [
+                    'rank' => count($levels[$key]) + 1,
+                    'nickname' => (string) $row['nickname'],
+                    'best_ms' => (int) $row['best_ms'],
+                    'attempts' => (int) $row['attempts'],
+                    'last_at' => walker_utc_iso($row['last_at']),
+                ];
+            }
+
+            walker_respond(200, [
+                'ok' => true,
+                'type' => 'levels',
+                'levels' => $levels,
+            ]);
+        }
+
         if ($type === 'general') {
             $stmt = $pdo->query(
                 'SELECT nickname,
@@ -151,7 +194,7 @@ try {
                  ) AS per_level
                  GROUP BY nickname
                  ORDER BY levels_done DESC, total_ms ASC, last_at ASC, nickname ASC
-                 LIMIT 20'
+                 LIMIT 10'
             );
 
             $rows = [];

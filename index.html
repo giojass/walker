@@ -797,14 +797,6 @@
       margin-bottom: 10px;
     }
 
-    .score-levels {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      padding-bottom: 3px;
-      margin-bottom: 10px;
-    }
-
     .score-tab {
       font-family: var(--font-mono);
       font-size: 10.5px;
@@ -828,12 +820,6 @@
     .score-tab.active {
       background: var(--ink);
       color: var(--paper);
-    }
-
-    .score-levels .score-tab {
-      min-width: 40px;
-      padding: 6px 9px;
-      font-size: 10px;
     }
 
     .score-status {
@@ -882,8 +868,6 @@
     }
 
     .score-table th {
-      position: sticky;
-      top: 0;
       padding: 8px 10px;
       text-align: left;
       font-size: 9px;
@@ -901,6 +885,47 @@
 
     .score-table tr:last-child td {
       border-bottom: none;
+    }
+
+    .score-level-section + .score-level-section {
+      border-top: 1.5px solid var(--ink);
+    }
+
+    .score-level-head {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      padding: 9px 10px;
+      background: var(--bone);
+      border-bottom: 1px solid rgba(23, 23, 23, 0.28);
+    }
+
+    .score-level-num {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--gray-dark);
+      white-space: nowrap;
+    }
+
+    .score-level-head strong {
+      font-size: 12px;
+      letter-spacing: -0.01em;
+    }
+
+    .score-level-empty {
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      letter-spacing: 0.04em;
+      color: var(--gray-dark);
+    }
+
+    .score-level-section .score-table th {
+      background: var(--paper);
+      font-size: 8.5px;
+      color: var(--gray-dark);
     }
 
     .score-table tbody tr.me td {
@@ -1852,7 +1877,6 @@
           <button id="score-tab-general" class="score-tab active" type="button" role="tab" aria-selected="true">GENERAL</button>
           <button id="score-tab-level" class="score-tab" type="button" role="tab" aria-selected="false">POR NIVEL</button>
         </div>
-        <div id="score-levels" class="score-levels hidden" aria-label="Seleccionar nivel"></div>
         <div class="score-status">
           <span><i id="score-status-dot" class="score-dot"></i><span id="score-status-text">Consultando servidor…</span></span>
           <button id="score-refresh" class="link-button" type="button">ACTUALIZAR</button>
@@ -2457,7 +2481,6 @@
       closeScores: document.getElementById('close-scores'),
       scoreTabGeneral: document.getElementById('score-tab-general'),
       scoreTabLevel: document.getElementById('score-tab-level'),
-      scoreLevels: document.getElementById('score-levels'),
       scoreStatusDot: document.getElementById('score-status-dot'),
       scoreStatusText: document.getElementById('score-status-text'),
       scoreRefresh: document.getElementById('score-refresh'),
@@ -2717,7 +2740,6 @@
 
     let scoresOpen = false;
     let scoreBoardType = 'general';
-    let scoreBoardLevel = 1;
     let scoreRequestSeq = 0;
 
     function setScoreStatus(online, text) {
@@ -2726,31 +2748,11 @@
       dom.scoreStatusText.textContent = text;
     }
 
-    function renderScoreLevelChips() {
-      dom.scoreLevels.innerHTML = '';
-      LEVELS.forEach((lvl) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `score-tab${scoreBoardType === 'level' && scoreBoardLevel === lvl.id ? ' active' : ''}`;
-        btn.textContent = String(lvl.id).padStart(2, '0');
-        btn.title = lvl.name;
-        btn.addEventListener('click', () => {
-          scoreBoardType = 'level';
-          scoreBoardLevel = lvl.id;
-          refreshScoreTabs();
-          loadScores();
-        });
-        dom.scoreLevels.appendChild(btn);
-      });
-    }
-
     function refreshScoreTabs() {
       dom.scoreTabGeneral.classList.toggle('active', scoreBoardType === 'general');
       dom.scoreTabGeneral.setAttribute('aria-selected', scoreBoardType === 'general' ? 'true' : 'false');
       dom.scoreTabLevel.classList.toggle('active', scoreBoardType === 'level');
       dom.scoreTabLevel.setAttribute('aria-selected', scoreBoardType === 'level' ? 'true' : 'false');
-      dom.scoreLevels.classList.toggle('hidden', scoreBoardType !== 'level');
-      renderScoreLevelChips();
     }
 
     function computeLocalLeaderboard(type, level) {
@@ -2772,7 +2774,7 @@
         }
         return [...byNickname.values()]
           .sort((a, b) => a.best_ms - b.best_ms || String(a.last_at).localeCompare(String(b.last_at)))
-          .slice(0, 20)
+          .slice(0, 10)
           .map((row, i) => ({ ...row, rank: i + 1 }));
       }
 
@@ -2803,49 +2805,68 @@
           };
         })
         .sort((a, b) => b.levels_done - a.levels_done || a.total_ms - b.total_ms || String(a.last_at).localeCompare(String(b.last_at)))
-        .slice(0, 20)
+        .slice(0, 10)
         .map((row, i) => ({ ...row, rank: i + 1 }));
     }
 
-    function renderScoreboard(rows, type) {
+    function computeLocalLevelsLeaderboard() {
+      const levels = {};
+      for (let levelId = 1; levelId <= 10; levelId++) {
+        levels[String(levelId)] = computeLocalLeaderboard('level', levelId);
+      }
+      return levels;
+    }
+
+    function renderScoreRowHtml(row, type) {
+      const me = row.nickname === playerNickname ? ' class="me"' : '';
+      const nickname = escapeHtml(row.nickname);
+      if (type === 'general') {
+        return `<tr${me}><td class="rank">${row.rank}</td><td class="nick">${nickname}</td><td>${row.levels_done}/10</td><td>${formatTimeMs(row.total_ms)}</td><td>${formatDateTime(row.last_at)}</td></tr>`;
+      }
+      return `<tr${me}><td class="rank">${row.rank}</td><td class="nick">${nickname}</td><td>${formatTimeMs(row.best_ms)}</td><td>${row.attempts}</td><td>${formatDateTime(row.last_at)}</td></tr>`;
+    }
+
+    function renderGeneralScoreboard(rows) {
       if (!rows || !rows.length) {
-        const message = type === 'general'
-          ? 'Aún no hay tiempos registrados.<br>Completa un territorio para estrenar la tabla general.'
-          : `Aún no hay tiempos registrados en el nivel ${String(scoreBoardLevel).padStart(2, '0')}.`;
-        dom.scoreTableWrap.innerHTML = `<div class="score-empty">${message}</div>`;
+        dom.scoreTableWrap.innerHTML = '<div class="score-empty">Aún no hay tiempos registrados.<br>Completa un territorio para estrenar la tabla general.</div>';
         return;
       }
-      const head = type === 'general'
-        ? '<tr><th>#</th><th>JUGADOR</th><th>NIVELES</th><th>TIEMPO TOTAL</th><th>ÚLTIMA MARCA</th></tr>'
-        : '<tr><th>#</th><th>JUGADOR</th><th>MEJOR TIEMPO</th><th>MARCAS</th><th>ÚLTIMA MARCA</th></tr>';
-      const body = rows.map((row) => {
-        const me = row.nickname === playerNickname ? ' class="me"' : '';
-        const nickname = escapeHtml(row.nickname);
-        if (type === 'general') {
-          return `<tr${me}><td class="rank">${row.rank}</td><td class="nick">${nickname}</td><td>${row.levels_done}/10</td><td>${formatTimeMs(row.total_ms)}</td><td>${formatDateTime(row.last_at)}</td></tr>`;
+      const body = rows.map((row) => renderScoreRowHtml(row, 'general')).join('');
+      dom.scoreTableWrap.innerHTML = `<table class="score-table"><thead><tr><th>#</th><th>JUGADOR</th><th>NIVELES</th><th>TIEMPO TOTAL</th><th>ÚLTIMA MARCA</th></tr></thead><tbody>${body}</tbody></table>`;
+    }
+
+    function renderLevelsScoreboard(levels) {
+      const parts = [];
+      LEVELS.forEach((lvl) => {
+        const rows = (levels && Array.isArray(levels[String(lvl.id)])) ? levels[String(lvl.id)] : [];
+        parts.push(`<section class="score-level-section" aria-label="Nivel ${lvl.id}: ${escapeHtml(lvl.name)}">`);
+        parts.push(`<div class="score-level-head"><span class="score-level-num">NIVEL ${String(lvl.id).padStart(2, '0')}</span><strong>${escapeHtml(lvl.name)}</strong></div>`);
+        if (!rows.length) {
+          parts.push('<div class="score-level-empty">Sin tiempos registrados en este nivel.</div>');
+        } else {
+          const body = rows.map((row) => renderScoreRowHtml(row, 'level')).join('');
+          parts.push(`<table class="score-table"><thead><tr><th>#</th><th>JUGADOR</th><th>MEJOR TIEMPO</th><th>MARCAS</th><th>ÚLTIMA MARCA</th></tr></thead><tbody>${body}</tbody></table>`);
         }
-        return `<tr${me}><td class="rank">${row.rank}</td><td class="nick">${nickname}</td><td>${formatTimeMs(row.best_ms)}</td><td>${row.attempts}</td><td>${formatDateTime(row.last_at)}</td></tr>`;
-      }).join('');
-      dom.scoreTableWrap.innerHTML = `<table class="score-table"><thead>${head}</thead><tbody>${body}</tbody></table>`;
+        parts.push('</section>');
+      });
+      dom.scoreTableWrap.innerHTML = parts.join('');
     }
 
     async function loadScores() {
       const seq = ++scoreRequestSeq;
       const type = scoreBoardType;
-      const level = scoreBoardLevel;
       setScoreStatus(null, 'Consultando servidor…');
       dom.scoreTableWrap.innerHTML = '<div class="score-empty">Cargando puntuaciones…</div>';
       dom.scoreNote.textContent = '';
 
-      let rows = null;
+      let payload = null;
       let online = false;
       let serverError = '';
       try {
         const controller = new AbortController();
         const abortTimer = window.setTimeout(() => controller.abort(), 12000);
-        let url = `${SCORE_API_URL}?action=leaderboard&type=${encodeURIComponent(type)}`;
-        if (type === 'level') url += `&level=${encodeURIComponent(level)}`;
-        url += `&_=${Date.now()}`;
+        const requestType = type === 'level' ? 'levels' : 'general';
+        const url = `${SCORE_API_URL}?action=leaderboard&type=${encodeURIComponent(requestType)}&_=${Date.now()}`;
         let response;
         try {
           response = await fetch(url, {
@@ -2870,7 +2891,15 @@
           serverError = (data && data.error) || 'Respuesta inválida';
           throw new Error(serverError);
         }
-        rows = Array.isArray(data.rows) ? data.rows : [];
+        if (type === 'level') {
+          if (!data.levels || typeof data.levels !== 'object') {
+            serverError = 'Respuesta inválida';
+            throw new Error(serverError);
+          }
+          payload = data.levels;
+        } else {
+          payload = Array.isArray(data.rows) ? data.rows : [];
+        }
         online = true;
       } catch (err) {
         online = false;
@@ -2882,12 +2911,13 @@
       if (seq !== scoreRequestSeq || !scoresOpen) return;
 
       if (online) {
-        setScoreStatus(true, 'Servidor conectado · mejores tiempos globales');
-        renderScoreboard(rows, type);
+        setScoreStatus(true, 'Servidor conectado · mejores tiempos (top 10)');
+        if (type === 'level') renderLevelsScoreboard(payload);
+        else renderGeneralScoreboard(payload);
       } else {
         setScoreStatus(false, serverError ? 'Servidor con error · mostrando registros locales' : 'Sin conexión con el servidor · mostrando registros locales');
-        rows = computeLocalLeaderboard(type, level);
-        renderScoreboard(rows, type);
+        if (type === 'level') renderLevelsScoreboard(computeLocalLevelsLeaderboard());
+        else renderGeneralScoreboard(computeLocalLeaderboard('general'));
       }
 
       const pending = loadLocalScores().filter((e) => !e.synced).length;
@@ -2899,7 +2929,7 @@
         dom.scoreNote.textContent = `El servidor respondió con un error: ${serverError}. Se muestran los registros locales.`;
       } else {
         dom.scoreNote.textContent = online
-          ? 'Las marcas guardan nickname, fecha-hora y tiempo por nivel. Los mejores tiempos se muestran por nivel y en la tabla general.'
+          ? 'Top 10 de mejores tiempos en la tabla general y en cada nivel. Las marcas guardan nickname, fecha-hora y tiempo.'
           : 'No se pudo contactar con el servidor. Los tiempos se guardan localmente y se enviarán al reconectar.';
       }
     }

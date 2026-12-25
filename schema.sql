@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS `walker_scores` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- Consulta: tabla de puntuación por nivel (mejor tiempo por jugador)
+-- Consulta: tabla de puntuación por nivel (top 10 mejores tiempos por jugador)
 -- Sustituir :level por el número de nivel (1-10).
 -- ----------------------------------------------------------------------------
 -- SELECT nickname,
@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS `walker_scores` (
 -- WHERE level = :level
 -- GROUP BY nickname
 -- ORDER BY best_ms ASC, last_at ASC, nickname ASC
--- LIMIT 20;
+-- LIMIT 10;
 
 -- ----------------------------------------------------------------------------
 -- Consulta: tabla general (suma de mejores tiempos por nivel).
@@ -62,4 +62,4 @@ CREATE TABLE IF NOT EXISTS `walker_scores` (
 -- ) AS per_level
 -- GROUP BY nickname
 -- ORDER BY levels_done DESC, total_ms ASC, last_at ASC, nickname ASC
--- LIMIT 20;
+-- LIMIT 10;
