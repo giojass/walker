@@ -10,6 +10,24 @@ function walker_config(): array
     return $config;
 }
 
+function walker_db_hosts(array $config): array
+{
+    $hosts = [];
+    $candidates = [$config['db_host'] ?? 'localhost', $config['db_host_fallback'] ?? ''];
+    foreach ($candidates as $candidate) {
+        if (!is_string($candidate)) {
+            continue;
+        }
+        foreach (explode(',', $candidate) as $host) {
+            $host = trim($host);
+            if ($host !== '' && !in_array($host, $hosts, true)) {
+                $hosts[] = $host;
+            }
+        }
+    }
+    return $hosts;
+}
+
 function walker_db(): PDO
 {
     static $pdo = null;
@@ -18,21 +36,32 @@ function walker_db(): PDO
     }
 
     $config = walker_config();
-    $dsn = sprintf(
-        'mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4',
-        $config['db_host'],
-        $config['db_port'],
-        $config['db_name']
-    );
+    $lastError = null;
 
-    $pdo = new PDO($dsn, $config['db_user'], $config['db_pass'], [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        PDO::ATTR_EMULATE_PREPARES => false,
-    ]);
+    foreach (walker_db_hosts($config) as $host) {
+        $dsn = sprintf(
+            'mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4',
+            $host,
+            $config['db_port'],
+            $config['db_name']
+        );
 
-    walker_ensure_schema($pdo);
-    return $pdo;
+        try {
+            $candidate = new PDO($dsn, $config['db_user'], $config['db_pass'], [
+                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                PDO::ATTR_EMULATE_PREPARES => false,
+            ]);
+            walker_ensure_schema($candidate);
+            $pdo = $candidate;
+            return $pdo;
+        } catch (PDOException $e) {
+            $lastError = $e;
+            error_log('[walker] Fallo de conexión MySQL con host ' . $host . ': ' . $e->getMessage());
+        }
+    }
+
+    throw $lastError ?: new PDOException('No hay hosts de base de datos configurados.');
 }
 
 function walker_ensure_schema(PDO $pdo): void

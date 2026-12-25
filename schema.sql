@@ -4,7 +4,7 @@
 -- ============================================================================
 --
 -- Cada fila representa un nivel superado por un jugador:
---   nickname     : 8 letras A-Z (se guarda en mayúsculas)
+--   nickname     : 4 a 8 caracteres alfanuméricos A-Z, 0-9 (se guarda en mayúsculas)
 --   level        : territorio superado (1-10)
 --   time_ms      : tiempo empleado en superar el nivel, en milisegundos
 --   completed_at : fecha-hora UTC de la superación del nivel

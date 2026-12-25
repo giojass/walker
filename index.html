@@ -1868,10 +1868,10 @@
         <button id="nickname-close" class="install-close hidden" type="button" aria-label="Cerrar ventana de nickname">×</button>
         <span class="eyebrow">IDENTIFICACIÓN DE EXPEDICIONARIO</span>
         <h2 id="nickname-title">Tu nickname</h2>
-        <p class="install-description">Escribe exactamente 8 letras (A-Z). Lo usaremos para registrar tus tiempos por nivel y en la tabla general.</p>
+        <p class="install-description">Escribe entre 4 y 8 caracteres alfanuméricos (A-Z, 0-9). Lo usaremos para registrar tus tiempos por nivel y en la tabla general.</p>
         <form id="nickname-form" class="nickname-form" autocomplete="off" novalidate>
-          <input id="nickname-input" class="nickname-input" type="text" name="nickname" maxlength="8" minlength="8" pattern="[A-Za-z]{8}" placeholder="XXXXXXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="nickname-help nickname-error" required>
-          <span id="nickname-help" class="nickname-help">Solo letras de la A a la Z, sin espacios ni números. Se guarda en este dispositivo.</span>
+          <input id="nickname-input" class="nickname-input" type="text" name="nickname" maxlength="8" minlength="4" pattern="[A-Za-z0-9]{4,8}" placeholder="JUGADOR1" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="nickname-help nickname-error" required>
+          <span id="nickname-help" class="nickname-help">Entre 4 y 8 caracteres alfanuméricos (A-Z, 0-9), sin espacios. Se guarda en este dispositivo.</span>
           <span id="nickname-error" class="nickname-error" role="alert"></span>
           <div class="nickname-actions">
             <button id="nickname-submit" class="primary-button" type="submit" disabled>CONFIRMAR</button>
@@ -1972,7 +1972,7 @@
     const NICKNAME_KEY = 'walker_nickname_v1';
     const LOCAL_SCORES_KEY = 'walker_scores_local_v1';
     const SCORE_API_URL = './api/scores.php';
-    const NICKNAME_PATTERN = /^[A-Z]{8}$/;
+    const NICKNAME_PATTERN = /^[A-Z0-9]{4,8}$/;
     const APP_VERSION = (typeof self !== 'undefined' && self.APP_VERSION) || '1.0.0';
     const PWA_INSTALL_FLAG = 'walker_pwa_installed';
 
@@ -2523,7 +2523,7 @@
     }
 
     function normalizeNickname(value) {
-      return String(value || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 8);
+      return String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
     }
 
     function isValidNickname(value) {
@@ -2566,7 +2566,7 @@
       if (!normalized.length) {
         dom.nicknameError.textContent = '';
       } else if (!valid) {
-        dom.nicknameError.textContent = `Faltan ${8 - normalized.length} letra(s) para completar el nickname.`;
+        dom.nicknameError.textContent = `Escribe al menos 4 caracteres (${normalized.length}/4).`;
       } else {
         dom.nicknameError.textContent = '';
       }
@@ -2597,7 +2597,7 @@
     function submitNickname() {
       const nickname = normalizeNickname(dom.nicknameInput.value);
       if (!isValidNickname(nickname)) {
-        dom.nicknameError.textContent = 'El nickname debe tener exactamente 8 letras (A-Z).';
+        dom.nicknameError.textContent = 'El nickname debe tener entre 4 y 8 caracteres alfanuméricos (A-Z, 0-9).';
         dom.nicknameInput.focus();
         return;
       }
@@ -2839,24 +2839,44 @@
 
       let rows = null;
       let online = false;
+      let serverError = '';
       try {
         const controller = new AbortController();
-        const abortTimer = window.setTimeout(() => controller.abort(), 8000);
+        const abortTimer = window.setTimeout(() => controller.abort(), 12000);
         let url = `${SCORE_API_URL}?action=leaderboard&type=${encodeURIComponent(type)}`;
         if (type === 'level') url += `&level=${encodeURIComponent(level)}`;
+        url += `&_=${Date.now()}`;
         let response;
         try {
-          response = await fetch(url, { cache: 'no-store', signal: controller.signal });
+          response = await fetch(url, {
+            cache: 'no-store',
+            headers: { 'Accept': 'application/json' },
+            signal: controller.signal
+          });
         } finally {
           window.clearTimeout(abortTimer);
         }
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const data = await response.json();
-        if (!data || !data.ok) throw new Error((data && data.error) || 'Respuesta inválida');
+        let data = null;
+        try {
+          data = await response.json();
+        } catch (_) {
+          data = null;
+        }
+        if (!response.ok) {
+          serverError = (data && data.error) ? `${data.error} (HTTP ${response.status})` : `HTTP ${response.status}`;
+          throw new Error(serverError);
+        }
+        if (!data || !data.ok) {
+          serverError = (data && data.error) || 'Respuesta inválida';
+          throw new Error(serverError);
+        }
         rows = Array.isArray(data.rows) ? data.rows : [];
         online = true;
-      } catch (_) {
+      } catch (err) {
         online = false;
+        if (!serverError && err && err.name === 'AbortError') {
+          serverError = 'tiempo de espera agotado';
+        }
       }
 
       if (seq !== scoreRequestSeq || !scoresOpen) return;
@@ -2865,7 +2885,7 @@
         setScoreStatus(true, 'Servidor conectado · mejores tiempos globales');
         renderScoreboard(rows, type);
       } else {
-        setScoreStatus(false, 'Sin conexión con el servidor · mostrando registros locales');
+        setScoreStatus(false, serverError ? 'Servidor con error · mostrando registros locales' : 'Sin conexión con el servidor · mostrando registros locales');
         rows = computeLocalLeaderboard(type, level);
         renderScoreboard(rows, type);
       }
@@ -2875,6 +2895,8 @@
         dom.scoreNote.textContent = online
           ? `Tienes ${pending} marca(s) pendiente(s) de sincronizar.`
           : `${pending} marca(s) local(es) se enviarán automáticamente al recuperar la conexión.`;
+      } else if (!online && serverError) {
+        dom.scoreNote.textContent = `El servidor respondió con un error: ${serverError}. Se muestran los registros locales.`;
       } else {
         dom.scoreNote.textContent = online
           ? 'Las marcas guardan nickname, fecha-hora y tiempo por nivel. Los mejores tiempos se muestran por nivel y en la tabla general.'

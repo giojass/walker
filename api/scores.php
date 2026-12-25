@@ -39,7 +39,7 @@ function walker_clean_nickname($value): ?string
         return null;
     }
     $nickname = strtoupper(trim($value));
-    if (!preg_match('/^[A-Z]{8}$/', $nickname)) {
+    if (!preg_match('/^[A-Z0-9]{4,8}$/', $nickname)) {
         return null;
     }
     return $nickname;
@@ -186,7 +186,7 @@ try {
 
         $nickname = walker_clean_nickname($body['nickname'] ?? null);
         if ($nickname === null) {
-            walker_respond(422, ['ok' => false, 'error' => 'El nickname debe tener exactamente 8 letras (A-Z).']);
+            walker_respond(422, ['ok' => false, 'error' => 'El nickname debe tener entre 4 y 8 caracteres alfanuméricos (A-Z, 0-9).']);
         }
 
         $level = walker_int_or_null($body['level'] ?? null);
