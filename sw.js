@@ -70,6 +70,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.endsWith('/sw.js')) return;
+  // Never cache server API requests (leaderboard / score sync)
+  if (url.pathname.includes('/api/')) return;
 
   event.respondWith(
     (async () => {

@@ -136,6 +136,22 @@
       pointer-events: auto;
     }
 
+    .level-block-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .level-timer {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--gray-dark);
+      white-space: nowrap;
+    }
+
     .level-block strong {
       display: block;
       font-size: 16px;
@@ -629,6 +645,299 @@
 
     .menu-foot .app-version {
       white-space: nowrap;
+      color: var(--gray-dark);
+    }
+
+    .player-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .player-tag strong {
+      color: var(--ink);
+      letter-spacing: 0.14em;
+    }
+
+    .link-button {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 0;
+      background: transparent;
+      color: var(--ink);
+      border: none;
+      border-bottom: 1px solid var(--ink);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .link-button:hover {
+      color: var(--blue);
+      border-color: var(--blue);
+    }
+
+    /* Nickname Gate */
+    #nickname-modal {
+      z-index: 55;
+    }
+
+    .nickname-panel {
+      position: relative;
+      width: min(440px, 100%);
+      max-height: calc(100dvh - 28px);
+      overflow-y: auto;
+      padding: 24px 24px 22px;
+      background: var(--paper);
+      border: var(--border);
+      border-radius: 10px;
+      box-shadow: 8px 8px 0 rgba(23, 23, 23, 0.18);
+      animation: installRise 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+
+    .nickname-panel h2 {
+      font-size: clamp(22px, 5vw, 28px);
+      line-height: 1.05;
+      letter-spacing: -0.025em;
+      margin: 4px 0 8px;
+    }
+
+    .nickname-form {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .nickname-input {
+      width: 100%;
+      font-family: var(--font-mono);
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      text-align: center;
+      padding: 12px 10px 12px 16px;
+      background: var(--bone);
+      color: var(--ink);
+      border: 1.5px solid var(--ink);
+      border-radius: 6px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .nickname-input:focus {
+      background: #ffffff;
+      box-shadow: 0 0 0 3px rgba(47, 125, 179, 0.18);
+    }
+
+    .nickname-input::placeholder {
+      color: var(--gray-mid);
+      letter-spacing: 0.22em;
+    }
+
+    .nickname-help {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.04em;
+      line-height: 1.5;
+      color: var(--gray-dark);
+    }
+
+    .nickname-error {
+      min-height: 14px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: var(--red);
+    }
+
+    .nickname-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .nickname-actions .primary-button {
+      flex: 1 1 auto;
+    }
+
+    .primary-button:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    /* Scoreboard Overlay */
+    #scores {
+      z-index: 32;
+    }
+
+    .scores-panel {
+      width: min(740px, 94vw);
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      padding: 22px;
+    }
+
+    .scores-panel .panel-header h2 {
+      font-size: clamp(20px, 4vw, 28px);
+      letter-spacing: -0.025em;
+      line-height: 1.05;
+    }
+
+    .score-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .score-levels {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 3px;
+      margin-bottom: 10px;
+    }
+
+    .score-tab {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 8px 12px;
+      background: var(--bone);
+      color: var(--ink);
+      border: 1.5px solid var(--ink);
+      border-radius: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex: 0 0 auto;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .score-tab:hover {
+      background: #ffffff;
+    }
+
+    .score-tab.active {
+      background: var(--ink);
+      color: var(--paper);
+    }
+
+    .score-levels .score-tab {
+      min-width: 40px;
+      padding: 6px 9px;
+      font-size: 10px;
+    }
+
+    .score-status {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 9px;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      letter-spacing: 0.05em;
+      color: var(--gray-dark);
+    }
+
+    .score-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      margin-right: 6px;
+      border-radius: 50%;
+      background: var(--gray-mid);
+      vertical-align: 0;
+    }
+
+    .score-dot.online {
+      background: var(--green);
+    }
+
+    .score-dot.offline {
+      background: var(--red);
+    }
+
+    .score-table-wrap {
+      min-height: 190px;
+      overflow: auto;
+      background: var(--paper);
+      border: 1.5px solid var(--ink);
+      border-radius: 6px;
+    }
+
+    .score-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    .score-table th {
+      position: sticky;
+      top: 0;
+      padding: 8px 10px;
+      text-align: left;
+      font-size: 9px;
+      letter-spacing: 0.1em;
+      background: var(--bone);
+      border-bottom: 1.5px solid var(--ink);
+      white-space: nowrap;
+    }
+
+    .score-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid rgba(23, 23, 23, 0.16);
+      white-space: nowrap;
+    }
+
+    .score-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .score-table tbody tr.me td {
+      background: rgba(58, 140, 87, 0.1);
+    }
+
+    .score-table .rank {
+      width: 42px;
+      font-weight: 700;
+      color: var(--gray-dark);
+    }
+
+    .score-table tbody tr:nth-child(1) .rank {
+      color: var(--green);
+    }
+
+    .score-table .nick {
+      font-weight: 700;
+      letter-spacing: 0.1em;
+    }
+
+    .score-empty {
+      padding: 34px 16px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.6;
+      letter-spacing: 0.03em;
+      color: var(--gray-dark);
+    }
+
+    .score-note {
+      margin-top: 9px;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      letter-spacing: 0.04em;
+      line-height: 1.5;
       color: var(--gray-dark);
     }
 
@@ -1429,7 +1738,10 @@
     <section id="hud" class="hidden" aria-label="Información de la expedición">
       <div class="hud-top">
         <div class="level-block cut-corner">
-          <span id="level-number" class="eyebrow">NIVEL 01 / 10</span>
+          <div class="level-block-head">
+            <span id="level-number" class="eyebrow">NIVEL 01 / 10</span>
+            <span id="level-timer" class="level-timer" aria-label="Tiempo del nivel">00:00.00</span>
+          </div>
           <strong id="level-name">El despertar</strong>
           <p id="objective">Alcanza el monolito.</p>
         </div>
@@ -1494,6 +1806,7 @@
           <div class="menu-buttons">
             <button id="continue-button" class="primary-button" type="button">INICIAR EXPEDICIÓN</button>
             <button id="new-button" class="text-button" type="button">NUEVA EXPEDICIÓN</button>
+            <button id="scores-button" class="text-button" type="button">PUNTUACIONES</button>
             <button id="install-button" class="text-button hidden" type="button">INSTALAR APP</button>
           </div>
         </div>
@@ -1501,7 +1814,10 @@
           <div class="level-select-heading"><span>REGISTROS DE CAMPO</span><i></i></div>
           <div id="level-grid" class="level-grid" aria-label="Selección de nivel"></div>
         </div>
-        <p class="menu-foot"><span>Explora · Sobrevive · Evade · Registra</span><span class="app-version">v<span data-app-version></span></span></p>
+        <p class="menu-foot">
+          <span class="player-tag">JUGADOR: <strong id="player-nickname">—</strong><button id="nickname-button" class="link-button" type="button">CAMBIAR</button></span>
+          <span class="app-version">v<span data-app-version></span></span>
+        </p>
       </div>
     </section>
 
@@ -1522,6 +1838,45 @@
           </aside>
           <div id="journal-entries" class="journal-entries"></div>
         </div>
+      </div>
+    </section>
+
+    <!-- Scoreboard Overlay -->
+    <section id="scores" class="overlay hidden" aria-label="Tablas de puntuación">
+      <div class="scores-panel cut-corner">
+        <header class="panel-header">
+          <div><span class="eyebrow">CLASIFICACIONES · MEJORES TIEMPOS</span><h2>PUNTUACIONES</h2></div>
+          <button id="close-scores" class="close-button" type="button" aria-label="Cerrar puntuaciones">CERRAR ×</button>
+        </header>
+        <div class="score-tabs" role="tablist" aria-label="Tipo de tabla">
+          <button id="score-tab-general" class="score-tab active" type="button" role="tab" aria-selected="true">GENERAL</button>
+          <button id="score-tab-level" class="score-tab" type="button" role="tab" aria-selected="false">POR NIVEL</button>
+        </div>
+        <div id="score-levels" class="score-levels hidden" aria-label="Seleccionar nivel"></div>
+        <div class="score-status">
+          <span><i id="score-status-dot" class="score-dot"></i><span id="score-status-text">Consultando servidor…</span></span>
+          <button id="score-refresh" class="link-button" type="button">ACTUALIZAR</button>
+        </div>
+        <div id="score-table-wrap" class="score-table-wrap"></div>
+        <p id="score-note" class="score-note"></p>
+      </div>
+    </section>
+
+    <!-- Nickname Gate -->
+    <section id="nickname-modal" class="install-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="nickname-title" aria-describedby="nickname-help">
+      <div class="nickname-panel" role="document">
+        <button id="nickname-close" class="install-close hidden" type="button" aria-label="Cerrar ventana de nickname">×</button>
+        <span class="eyebrow">IDENTIFICACIÓN DE EXPEDICIONARIO</span>
+        <h2 id="nickname-title">Tu nickname</h2>
+        <p class="install-description">Escribe exactamente 8 letras (A-Z). Lo usaremos para registrar tus tiempos por nivel y en la tabla general.</p>
+        <form id="nickname-form" class="nickname-form" autocomplete="off" novalidate>
+          <input id="nickname-input" class="nickname-input" type="text" name="nickname" maxlength="8" minlength="8" pattern="[A-Za-z]{8}" placeholder="XXXXXXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="nickname-help nickname-error" required>
+          <span id="nickname-help" class="nickname-help">Solo letras de la A a la Z, sin espacios ni números. Se guarda en este dispositivo.</span>
+          <span id="nickname-error" class="nickname-error" role="alert"></span>
+          <div class="nickname-actions">
+            <button id="nickname-submit" class="primary-button" type="submit" disabled>CONFIRMAR</button>
+          </div>
+        </form>
       </div>
     </section>
 
@@ -1614,6 +1969,10 @@
     const TILE_H = 42;
     const ELEV_H = 18;
     const STORAGE_KEY = 'bitacora_caminante_v3';
+    const NICKNAME_KEY = 'walker_nickname_v1';
+    const LOCAL_SCORES_KEY = 'walker_scores_local_v1';
+    const SCORE_API_URL = './api/scores.php';
+    const NICKNAME_PATTERN = /^[A-Z]{8}$/;
     const APP_VERSION = (typeof self !== 'undefined' && self.APP_VERSION) || '1.0.0';
     const PWA_INSTALL_FLAG = 'walker_pwa_installed';
 
@@ -2050,6 +2409,7 @@
       vignette: document.getElementById('vignette'),
       hud: document.getElementById('hud'),
       levelNumber: document.getElementById('level-number'),
+      levelTimer: document.getElementById('level-timer'),
       levelName: document.getElementById('level-name'),
       objective: document.getElementById('objective'),
       soundBtn: document.getElementById('sound-button'),
@@ -2082,8 +2442,27 @@
       menu: document.getElementById('menu'),
       continueBtn: document.getElementById('continue-button'),
       newBtn: document.getElementById('new-button'),
+      scoresBtn: document.getElementById('scores-button'),
       installBtn: document.getElementById('install-button'),
+      playerNickname: document.getElementById('player-nickname'),
+      nicknameBtn: document.getElementById('nickname-button'),
+      nicknameModal: document.getElementById('nickname-modal'),
+      nicknameClose: document.getElementById('nickname-close'),
+      nicknameForm: document.getElementById('nickname-form'),
+      nicknameInput: document.getElementById('nickname-input'),
+      nicknameSubmit: document.getElementById('nickname-submit'),
+      nicknameError: document.getElementById('nickname-error'),
       levelGrid: document.getElementById('level-grid'),
+      scores: document.getElementById('scores'),
+      closeScores: document.getElementById('close-scores'),
+      scoreTabGeneral: document.getElementById('score-tab-general'),
+      scoreTabLevel: document.getElementById('score-tab-level'),
+      scoreLevels: document.getElementById('score-levels'),
+      scoreStatusDot: document.getElementById('score-status-dot'),
+      scoreStatusText: document.getElementById('score-status-text'),
+      scoreRefresh: document.getElementById('score-refresh'),
+      scoreTableWrap: document.getElementById('score-table-wrap'),
+      scoreNote: document.getElementById('score-note'),
       journal: document.getElementById('journal'),
       closeJournal: document.getElementById('close-journal'),
       journalLevel: document.getElementById('journal-level'),
@@ -2104,6 +2483,424 @@
     const ctx = dom.canvas.getContext('2d');
     const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
     document.body.classList.toggle('touch-mode', isTouchDevice);
+
+    /* =========================================================================
+       4b. NICKNAME, TIMERS & SCOREBOARD PERSISTENCE
+       ========================================================================= */
+    function formatTimeMs(ms) {
+      const safe = Math.max(0, Math.round(Number(ms) || 0));
+      const totalSeconds = Math.floor(safe / 1000);
+      const minutes = Math.floor(totalSeconds / 60);
+      const seconds = totalSeconds % 60;
+      const centis = Math.floor((safe % 1000) / 10);
+      return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}.${String(centis).padStart(2, '0')}`;
+    }
+
+    function formatDateTime(value) {
+      try {
+        const date = new Date(value);
+        if (isNaN(date.getTime())) return '—';
+        return date.toLocaleString('es-ES', {
+          day: '2-digit',
+          month: '2-digit',
+          year: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit'
+        });
+      } catch (_) {
+        return '—';
+      }
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      })[ch]);
+    }
+
+    function normalizeNickname(value) {
+      return String(value || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 8);
+    }
+
+    function isValidNickname(value) {
+      return NICKNAME_PATTERN.test(value);
+    }
+
+    function getStoredNickname() {
+      try {
+        const saved = normalizeNickname(window.localStorage.getItem(NICKNAME_KEY) || '');
+        return isValidNickname(saved) ? saved : '';
+      } catch (_) {
+        return '';
+      }
+    }
+
+    function setStoredNickname(value) {
+      try {
+        window.localStorage.setItem(NICKNAME_KEY, value);
+      } catch (_) {
+        // Ignore storage errors in restricted iframes
+      }
+    }
+
+    let playerNickname = getStoredNickname();
+
+    function updateNicknameUI() {
+      if (dom.playerNickname) dom.playerNickname.textContent = playerNickname || '—';
+      if (dom.nicknameBtn) dom.nicknameBtn.classList.toggle('hidden', !playerNickname);
+    }
+
+    let nicknameModalOpen = false;
+    let nicknameRequired = false;
+
+    function updateNicknameInputState() {
+      const raw = dom.nicknameInput.value;
+      const normalized = normalizeNickname(raw);
+      if (raw !== normalized) dom.nicknameInput.value = normalized;
+      const valid = isValidNickname(normalized);
+      dom.nicknameSubmit.disabled = !valid;
+      if (!normalized.length) {
+        dom.nicknameError.textContent = '';
+      } else if (!valid) {
+        dom.nicknameError.textContent = `Faltan ${8 - normalized.length} letra(s) para completar el nickname.`;
+      } else {
+        dom.nicknameError.textContent = '';
+      }
+    }
+
+    function openNicknameModal(required = false) {
+      nicknameRequired = !!required || !playerNickname;
+      nicknameModalOpen = true;
+      dom.nicknameModal.classList.remove('hidden');
+      dom.nicknameClose.classList.toggle('hidden', nicknameRequired);
+      dom.nicknameInput.value = playerNickname || '';
+      dom.nicknameError.textContent = '';
+      updateNicknameInputState();
+      window.setTimeout(() => {
+        if (nicknameModalOpen) {
+          dom.nicknameInput.focus();
+          dom.nicknameInput.select();
+        }
+      }, 60);
+    }
+
+    function closeNicknameModal() {
+      if (nicknameRequired) return;
+      nicknameModalOpen = false;
+      dom.nicknameModal.classList.add('hidden');
+    }
+
+    function submitNickname() {
+      const nickname = normalizeNickname(dom.nicknameInput.value);
+      if (!isValidNickname(nickname)) {
+        dom.nicknameError.textContent = 'El nickname debe tener exactamente 8 letras (A-Z).';
+        dom.nicknameInput.focus();
+        return;
+      }
+      const changed = nickname !== playerNickname;
+      playerNickname = nickname;
+      setStoredNickname(nickname);
+      updateNicknameUI();
+      nicknameModalOpen = false;
+      nicknameRequired = false;
+      dom.nicknameModal.classList.add('hidden');
+      sound.unlock();
+      showToast(changed || !saveData.completed.length ? `Expedicionario ${nickname} identificado.` : `Nickname actualizado: ${nickname}.`, 2.2);
+    }
+
+    function loadLocalScores() {
+      try {
+        const raw = window.localStorage.getItem(LOCAL_SCORES_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(parsed)) return [];
+        return parsed
+          .filter((e) => e && typeof e.nickname === 'string' && isValidNickname(e.nickname)
+            && Number.isInteger(e.level) && e.level >= 1 && e.level <= 10
+            && Number.isFinite(e.time_ms) && e.time_ms > 0)
+          .map((e) => ({
+            id: typeof e.id === 'string' && e.id ? e.id : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+            nickname: e.nickname,
+            level: e.level,
+            time_ms: Math.round(e.time_ms),
+            completed_at: typeof e.completed_at === 'string' ? e.completed_at : new Date().toISOString(),
+            synced: !!e.synced
+          }));
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function persistLocalScores(list) {
+      try {
+        const unsynced = list.filter((e) => !e.synced);
+        const synced = list.filter((e) => e.synced).slice(-300);
+        window.localStorage.setItem(LOCAL_SCORES_KEY, JSON.stringify(synced.concat(unsynced)));
+      } catch (_) {
+        // Ignore storage errors in restricted iframes
+      }
+    }
+
+    function recordLevelTime(levelId, elapsedMs) {
+      if (!playerNickname) return null;
+      const entry = {
+        id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+        nickname: playerNickname,
+        level: clamp(Number(levelId) || 1, 1, 10),
+        time_ms: Math.max(1, Math.round(Number(elapsedMs) || 1)),
+        completed_at: new Date().toISOString(),
+        synced: false
+      };
+      const list = loadLocalScores();
+      list.push(entry);
+      persistLocalScores(list);
+      syncPendingScores();
+      return entry;
+    }
+
+    let scoreSyncInFlight = false;
+    let scoreSyncQueued = false;
+
+    function markLocalScoreSynced(entryId) {
+      const list = loadLocalScores();
+      const item = list.find((e) => e.id === entryId);
+      if (!item) return;
+      item.synced = true;
+      persistLocalScores(list);
+    }
+
+    async function syncPendingScores() {
+      if (scoreSyncInFlight) {
+        scoreSyncQueued = true;
+        return;
+      }
+      const pending = loadLocalScores().filter((e) => !e.synced);
+      if (!pending.length) return;
+      scoreSyncInFlight = true;
+      try {
+        for (const entry of pending) {
+          let response;
+          try {
+            response = await fetch(SCORE_API_URL, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                nickname: entry.nickname,
+                level: entry.level,
+                time_ms: entry.time_ms,
+                completed_at: entry.completed_at
+              }),
+              cache: 'no-store'
+            });
+          } catch (_) {
+            break;
+          }
+          if (response.ok) {
+            markLocalScoreSynced(entry.id);
+          } else if (response.status >= 400 && response.status < 500) {
+            markLocalScoreSynced(entry.id);
+          } else {
+            break;
+          }
+        }
+      } finally {
+        scoreSyncInFlight = false;
+        if (scoreSyncQueued) {
+          scoreSyncQueued = false;
+          window.setTimeout(syncPendingScores, 0);
+        }
+      }
+    }
+
+    let scoresOpen = false;
+    let scoreBoardType = 'general';
+    let scoreBoardLevel = 1;
+    let scoreRequestSeq = 0;
+
+    function setScoreStatus(online, text) {
+      dom.scoreStatusDot.classList.toggle('online', online === true);
+      dom.scoreStatusDot.classList.toggle('offline', online === false);
+      dom.scoreStatusText.textContent = text;
+    }
+
+    function renderScoreLevelChips() {
+      dom.scoreLevels.innerHTML = '';
+      LEVELS.forEach((lvl) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `score-tab${scoreBoardType === 'level' && scoreBoardLevel === lvl.id ? ' active' : ''}`;
+        btn.textContent = String(lvl.id).padStart(2, '0');
+        btn.title = lvl.name;
+        btn.addEventListener('click', () => {
+          scoreBoardType = 'level';
+          scoreBoardLevel = lvl.id;
+          refreshScoreTabs();
+          loadScores();
+        });
+        dom.scoreLevels.appendChild(btn);
+      });
+    }
+
+    function refreshScoreTabs() {
+      dom.scoreTabGeneral.classList.toggle('active', scoreBoardType === 'general');
+      dom.scoreTabGeneral.setAttribute('aria-selected', scoreBoardType === 'general' ? 'true' : 'false');
+      dom.scoreTabLevel.classList.toggle('active', scoreBoardType === 'level');
+      dom.scoreTabLevel.setAttribute('aria-selected', scoreBoardType === 'level' ? 'true' : 'false');
+      dom.scoreLevels.classList.toggle('hidden', scoreBoardType !== 'level');
+      renderScoreLevelChips();
+    }
+
+    function computeLocalLeaderboard(type, level) {
+      const entries = loadLocalScores();
+      if (type === 'level') {
+        const byNickname = new Map();
+        for (const entry of entries) {
+          if (entry.level !== level) continue;
+          const current = byNickname.get(entry.nickname) || {
+            nickname: entry.nickname,
+            best_ms: Infinity,
+            attempts: 0,
+            last_at: ''
+          };
+          current.best_ms = Math.min(current.best_ms, entry.time_ms);
+          current.attempts += 1;
+          if (entry.completed_at > current.last_at) current.last_at = entry.completed_at;
+          byNickname.set(entry.nickname, current);
+        }
+        return [...byNickname.values()]
+          .sort((a, b) => a.best_ms - b.best_ms || String(a.last_at).localeCompare(String(b.last_at)))
+          .slice(0, 20)
+          .map((row, i) => ({ ...row, rank: i + 1 }));
+      }
+
+      const byNickname = new Map();
+      for (const entry of entries) {
+        let player = byNickname.get(entry.nickname);
+        if (!player) {
+          player = { nickname: entry.nickname, bestByLevel: new Map(), attempts: 0, last_at: '' };
+          byNickname.set(entry.nickname, player);
+        }
+        const prevBest = player.bestByLevel.get(entry.level);
+        if (prevBest == null || entry.time_ms < prevBest) {
+          player.bestByLevel.set(entry.level, entry.time_ms);
+        }
+        player.attempts += 1;
+        if (entry.completed_at > player.last_at) player.last_at = entry.completed_at;
+      }
+      return [...byNickname.values()]
+        .map((player) => {
+          let total = 0;
+          player.bestByLevel.forEach((ms) => { total += ms; });
+          return {
+            nickname: player.nickname,
+            levels_done: player.bestByLevel.size,
+            total_ms: total,
+            attempts: player.attempts,
+            last_at: player.last_at
+          };
+        })
+        .sort((a, b) => b.levels_done - a.levels_done || a.total_ms - b.total_ms || String(a.last_at).localeCompare(String(b.last_at)))
+        .slice(0, 20)
+        .map((row, i) => ({ ...row, rank: i + 1 }));
+    }
+
+    function renderScoreboard(rows, type) {
+      if (!rows || !rows.length) {
+        const message = type === 'general'
+          ? 'Aún no hay tiempos registrados.<br>Completa un territorio para estrenar la tabla general.'
+          : `Aún no hay tiempos registrados en el nivel ${String(scoreBoardLevel).padStart(2, '0')}.`;
+        dom.scoreTableWrap.innerHTML = `<div class="score-empty">${message}</div>`;
+        return;
+      }
+      const head = type === 'general'
+        ? '<tr><th>#</th><th>JUGADOR</th><th>NIVELES</th><th>TIEMPO TOTAL</th><th>ÚLTIMA MARCA</th></tr>'
+        : '<tr><th>#</th><th>JUGADOR</th><th>MEJOR TIEMPO</th><th>MARCAS</th><th>ÚLTIMA MARCA</th></tr>';
+      const body = rows.map((row) => {
+        const me = row.nickname === playerNickname ? ' class="me"' : '';
+        const nickname = escapeHtml(row.nickname);
+        if (type === 'general') {
+          return `<tr${me}><td class="rank">${row.rank}</td><td class="nick">${nickname}</td><td>${row.levels_done}/10</td><td>${formatTimeMs(row.total_ms)}</td><td>${formatDateTime(row.last_at)}</td></tr>`;
+        }
+        return `<tr${me}><td class="rank">${row.rank}</td><td class="nick">${nickname}</td><td>${formatTimeMs(row.best_ms)}</td><td>${row.attempts}</td><td>${formatDateTime(row.last_at)}</td></tr>`;
+      }).join('');
+      dom.scoreTableWrap.innerHTML = `<table class="score-table"><thead>${head}</thead><tbody>${body}</tbody></table>`;
+    }
+
+    async function loadScores() {
+      const seq = ++scoreRequestSeq;
+      const type = scoreBoardType;
+      const level = scoreBoardLevel;
+      setScoreStatus(null, 'Consultando servidor…');
+      dom.scoreTableWrap.innerHTML = '<div class="score-empty">Cargando puntuaciones…</div>';
+      dom.scoreNote.textContent = '';
+
+      let rows = null;
+      let online = false;
+      try {
+        const controller = new AbortController();
+        const abortTimer = window.setTimeout(() => controller.abort(), 8000);
+        let url = `${SCORE_API_URL}?action=leaderboard&type=${encodeURIComponent(type)}`;
+        if (type === 'level') url += `&level=${encodeURIComponent(level)}`;
+        let response;
+        try {
+          response = await fetch(url, { cache: 'no-store', signal: controller.signal });
+        } finally {
+          window.clearTimeout(abortTimer);
+        }
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        if (!data || !data.ok) throw new Error((data && data.error) || 'Respuesta inválida');
+        rows = Array.isArray(data.rows) ? data.rows : [];
+        online = true;
+      } catch (_) {
+        online = false;
+      }
+
+      if (seq !== scoreRequestSeq || !scoresOpen) return;
+
+      if (online) {
+        setScoreStatus(true, 'Servidor conectado · mejores tiempos globales');
+        renderScoreboard(rows, type);
+      } else {
+        setScoreStatus(false, 'Sin conexión con el servidor · mostrando registros locales');
+        rows = computeLocalLeaderboard(type, level);
+        renderScoreboard(rows, type);
+      }
+
+      const pending = loadLocalScores().filter((e) => !e.synced).length;
+      if (pending > 0) {
+        dom.scoreNote.textContent = online
+          ? `Tienes ${pending} marca(s) pendiente(s) de sincronizar.`
+          : `${pending} marca(s) local(es) se enviarán automáticamente al recuperar la conexión.`;
+      } else {
+        dom.scoreNote.textContent = online
+          ? 'Las marcas guardan nickname, fecha-hora y tiempo por nivel. Los mejores tiempos se muestran por nivel y en la tabla general.'
+          : 'No se pudo contactar con el servidor. Los tiempos se guardan localmente y se enviarán al reconectar.';
+      }
+    }
+
+    function openScores() {
+      if (scoresOpen) return;
+      scoresOpen = true;
+      dom.scores.classList.remove('hidden');
+      refreshScoreTabs();
+      syncPendingScores();
+      loadScores();
+    }
+
+    function closeScores() {
+      if (!scoresOpen) return;
+      scoresOpen = false;
+      dom.scores.classList.add('hidden');
+      scoreRequestSeq += 1;
+    }
+
+    function updateTimerHud() {
+      if (dom.levelTimer) dom.levelTimer.textContent = formatTimeMs(state.levelElapsed * 1000);
+    }
 
     /* =========================================================================
        5. GAME STATE
@@ -2139,6 +2936,7 @@
       damageFlash: 0,
       heartbeatTimer: 0,
       toastTimer: 0,
+      levelElapsed: 0,
       time: 0,
       discoveredHazards: { red: false, thorn: false, hawk: false, scorpion: false, beetle: false, viper: false },
       transition: {
@@ -2466,6 +3264,7 @@
       state.footprints = [];
       state.goalProgress = 0;
       state.exitUnlocked = def.goalType === 'monolith';
+      state.levelElapsed = 0;
       state.bloomActive = false;
       state.bloomWave = 0;
       state.damageFlash = 0;
@@ -2864,6 +3663,7 @@
       const pl = state.player;
       dom.levelNumber.textContent = `NIVEL ${String(def.id).padStart(2, '0')} / 10`;
       dom.levelName.textContent = def.name;
+      updateTimerHud();
 
       if (def.goalCount > 0 && !state.exitUnlocked) {
         dom.objective.textContent = `${def.objective} (${state.goalProgress}/${def.goalCount})`;
@@ -2952,6 +3752,10 @@
     }
 
     function startGameAt(idx) {
+      if (!playerNickname) {
+        openNicknameModal(true);
+        return;
+      }
       gameplayStartedThisLoad = true;
       dom.menu.classList.add('hidden');
       dom.journal.classList.add('hidden');
@@ -3127,6 +3931,8 @@
 
     function completeLevel(originWorldX, originWorldY) {
       const def = state.level;
+      const elapsedMs = Math.max(1, Math.round(state.levelElapsed * 1000));
+      recordLevelTime(def.id, elapsedMs);
       if (!saveData.completed.includes(def.id)) {
         saveData.completed.push(def.id);
       }
@@ -3134,6 +3940,7 @@
         saveData.unlocked = def.id + 1;
       }
       persistSave();
+      showToast(`Territorio ${String(def.id).padStart(2, '0')} superado en ${formatTimeMs(elapsedMs)}`, 3.0);
 
       if (def.id === 10) {
         // Non-blocking Level 10 Bloom Finale
@@ -3169,7 +3976,10 @@
         if (tr.timer >= tr.outDuration) {
           const keepRations = tr.type === 'level';
           const nextSeed = tr.type === 'respawn' ? state.levelSeed : null;
+          const keptElapsed = tr.type === 'respawn' ? state.levelElapsed : 0;
           buildLevel(tr.targetLevelIndex, keepRations, nextSeed);
+          state.levelElapsed = keptElapsed;
+          updateTimerHud();
           const pl = state.player;
           const scr = worldToScreen(pl.x, pl.y, getElevationAt(pl.x, pl.y));
           tr.originX = scr.x;
@@ -3227,6 +4037,9 @@
 
       if (state.bloomActive) {
         state.bloomWave += dt * 4.5;
+      } else {
+        state.levelElapsed += dt;
+        updateTimerHud();
       }
 
       const pl = state.player;
@@ -5332,6 +6145,22 @@
         return;
       }
 
+      if (nicknameModalOpen) {
+        if (e.code === 'Escape' && !nicknameRequired) {
+          e.preventDefault();
+          closeNicknameModal();
+        }
+        return;
+      }
+
+      if (scoresOpen) {
+        if (e.code === 'Escape') {
+          e.preventDefault();
+          closeScores();
+        }
+        return;
+      }
+
       sound.unlock();
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
         e.preventDefault();
@@ -5400,10 +6229,51 @@
 
     dom.newBtn.addEventListener('click', () => {
       sound.unlock();
+      if (!playerNickname) {
+        openNicknameModal(true);
+        return;
+      }
       saveData = defaultSave();
       persistSave();
       renderLevelGrid();
       startGameAt(0);
+    });
+
+    dom.scoresBtn.addEventListener('click', () => {
+      sound.unlock();
+      openScores();
+    });
+    dom.closeScores.addEventListener('click', closeScores);
+    dom.scoreTabGeneral.addEventListener('click', () => {
+      scoreBoardType = 'general';
+      refreshScoreTabs();
+      loadScores();
+    });
+    dom.scoreTabLevel.addEventListener('click', () => {
+      scoreBoardType = 'level';
+      refreshScoreTabs();
+      loadScores();
+    });
+    dom.scoreRefresh.addEventListener('click', () => {
+      sound.unlock();
+      syncPendingScores();
+      loadScores();
+    });
+
+    dom.nicknameBtn.addEventListener('click', () => {
+      sound.unlock();
+      openNicknameModal(false);
+    });
+    dom.nicknameClose.addEventListener('click', closeNicknameModal);
+    dom.nicknameInput.addEventListener('input', updateNicknameInputState);
+    dom.nicknameForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      submitNickname();
+    });
+
+    window.addEventListener('online', () => {
+      syncPendingScores();
+      if (scoresOpen) loadScores();
     });
 
     dom.soundBtn.addEventListener('click', () => {
@@ -6022,8 +6892,14 @@
     window.onload = function () {
       resizeCanvas();
       initPWA();
+      updateNicknameUI();
       buildLevel(clamp(saveData.unlocked - 1, 0, LEVELS.length - 1), false);
       renderLevelGrid();
+      if (!playerNickname) {
+        openNicknameModal(true);
+      } else {
+        syncPendingScores();
+      }
       lastTime = performance.now();
       window.requestAnimationFrame(gameLoop);
     };
